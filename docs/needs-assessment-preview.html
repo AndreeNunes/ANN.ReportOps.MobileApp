@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#082481">
+  <title>Levantamento de necessidade · Prévia no padrão do app</title>
+  <style>
+    @font-face{font-family:Inter;src:url('../assets/font/Inter/Inter_18pt-Regular.ttf');font-weight:400}
+    @font-face{font-family:Inter;src:url('../assets/font/Inter/Inter_18pt-SemiBold.ttf');font-weight:600}
+    @font-face{font-family:Inter;src:url('../assets/font/Inter/Inter_18pt-Bold.ttf');font-weight:700}
+    :root{--navy:#082481;--deep:#0c2168;--primary:#0c40ea;--secondary:#018cfd;--line:rgba(8,36,129,.18);--soft:rgba(8,36,129,.08);--ink:#333;--muted:#6b7280}
+    *{box-sizing:border-box}
+    body{margin:0;background:#e9edf4;color:var(--ink);font:14px/1.42 Inter,Arial,sans-serif}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #7fc3ff;outline-offset:2px}
+    .stage{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:28px 16px 22px}
+    .phone{width:min(100%,430px);height:min(900px,calc(100vh - 88px));min-height:650px;display:flex;flex-direction:column;background:#fff;border:1px solid #d7deeb;border-radius:25px;overflow:hidden;box-shadow:0 24px 70px rgba(19,39,79,.18)}
+    .status-bar{height:27px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 19px;background:var(--navy);color:#fff;font-size:11px;font-weight:700}
+    .status-icons{font-size:10px;letter-spacing:2px}
+    .app-header{height:57px;flex:none;display:flex;align-items:center;gap:6px;padding:0 11px;background:var(--navy);color:#fff}
+    .back{border:0;color:#fff;background:transparent;width:39px;height:39px;display:grid;place-items:center;border-radius:20px;padding:0}
+    .back:hover{background:rgba(255,255,255,.12)}
+    .app-header h1{font-size:18px;font-weight:700;line-height:1.25;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .screen-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    .page{padding:16px 16px 64px}
+    .banner{display:flex;align-items:center;gap:8px;background:var(--soft);border:1px solid rgba(8,36,129,.28);border-radius:12px;padding:12px;color:var(--deep);font-size:14px;line-height:1.35}
+    .banner-icon{flex:none;width:22px;height:22px}
+    .banner-text{flex:1}
+    .banner-close{width:28px;height:28px;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:var(--soft);color:var(--deep);padding:0}
+    .summary{margin:16px 0;background:var(--soft);border:1px solid rgba(8,36,129,.24);border-radius:12px;padding:12px;min-height:100px;display:grid;align-content:space-between;gap:7px}
+    .summary-row{display:grid;grid-template-columns:18px 86px minmax(0,1fr);gap:8px;align-items:center;min-height:20px}
+    .summary-row svg{color:var(--deep)}
+    .summary-label{font-size:12px;font-weight:600;color:var(--deep)}
+    .summary-value{font-size:14px;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .section-label{font-size:14px;font-weight:700;color:var(--deep);margin:10px 0 9px}
+    .topic{width:100%;min-height:68px;border:1px solid var(--line);border-radius:12px;background:#fff;display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,.04);color:var(--ink)}
+    .topic:hover{background:#f7faff}
+    .topic-icon{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;flex:none;background:rgba(8,36,129,.10);color:var(--navy)}
+    .topic-copy{flex:1;min-width:0}
+    .topic-title{font-size:14px;font-weight:600;display:block}
+    .topic-subtitle{font-size:12px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+    .topic-chevron{color:var(--navy);flex:none}
+    .actions{display:grid;gap:12px;margin-top:17px}
+    .app-button{width:100%;min-height:52px;border:0;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 18px;color:#fff;font-size:16px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.11)}
+    .app-button.primary{background:var(--primary)}
+    .app-button.secondary{background:var(--secondary)}
+    .app-button:hover{filter:brightness(.97)}
+    .field-label{display:block;font-size:13px;font-weight:600;color:#222;margin:18px 0 7px}
+    .field{width:100%;min-height:49px;border:1px solid #cbd5e1;border-radius:10px;padding:11px 12px;color:#333;background:#fff}
+    .selected-equipment{margin-top:16px;background:var(--soft);border:1px solid rgba(8,36,129,.24);border-radius:12px;padding:15px}
+    .selected-equipment strong{font-size:15px}
+    .selected-equipment small{display:block;color:var(--muted);margin-top:5px}
+    .equipment-meta{display:grid;grid-template-columns:1fr 1fr;gap:14px 8px;margin-top:16px}
+    .equipment-meta div span{display:block;font-size:11px;color:#6b7280}
+    .equipment-meta div b{font-size:12px;color:#222}
+    .detail-actions{margin-top:28px}
+    .subheading{font-size:18px;font-weight:700;color:#102a43;margin:2px 0 4px}
+    .description{color:var(--muted);font-size:13px;line-height:1.45;margin:0 0 18px}
+    .supply-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.04)}
+    .supply-top{display:flex;align-items:center;gap:10px}
+    .supply-icon{width:35px;height:35px;border-radius:18px;background:var(--soft);display:grid;place-items:center;color:var(--navy);flex:none}
+    .supply-name{flex:1;font-size:14px;font-weight:600}
+    .choice{display:flex;gap:7px;margin-top:13px}
+    .choice button{flex:1;height:39px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#5b6475;font-size:13px;font-weight:600}
+    .choice button.on{border-color:var(--navy);background:var(--soft);color:var(--navy)}
+    .item-photo{margin-top:12px;width:100%;border:1px solid rgba(8,36,129,.25);border-radius:9px;background:#f7faff;color:var(--navy);padding:11px 12px;font-size:12px;font-weight:600;text-align:left}
+    .gallery-header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+    .gallery-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:16px;flex:none;background:var(--navy);color:#fff}
+    .gallery-head-copy{flex:1;min-width:0}
+    .gallery-head-copy strong{display:block;color:#102a43;font-size:18px;line-height:1.2}
+    .gallery-head-copy span{display:block;color:#627d98;font-size:12px;margin-top:3px}
+    .photo-counter{min-width:47px;background:#eaf2ff;border-radius:12px;padding:7px 9px;text-align:center;color:var(--navy)}
+    .photo-counter strong{display:block;font-size:15px}
+    .photo-counter span{display:block;font-size:10px;color:#175c9e}
+    .photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+    .photo-item{position:relative;aspect-ratio:1;overflow:hidden;border-radius:12px;background:#e2e8f0}
+    .photo-item img{width:100%;height:100%;object-fit:cover}
+    .photo-item button{position:absolute;right:5px;top:5px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(16,42,67,.7);color:#fff;font-size:18px;line-height:20px}
+    .empty{border:1px dashed #c9d6e2;border-radius:18px;min-height:265px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:26px;background:#fff;margin-bottom:16px}
+    .empty-icon{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:#eaf2ff;color:#0c4a8a;margin-bottom:15px}
+    .empty strong{font-size:16px;color:#243b53}
+    .empty p{font-size:13px;color:#627d98;line-height:1.45;margin:7px 0 0}
+    .photo-actions{display:flex;gap:12px}
+    .photo-actions button{flex:1;height:54px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:700}
+    .camera-button{border:0;background:var(--navy);color:#fff}
+    .gallery-button{border:1px solid #b9d8ff;background:#eaf2ff;color:#0c4a8a}
+    .hidden-input{display:none}
+    .modal{position:fixed;inset:0;z-index:30;background:rgba(5,17,44,.64);display:none;align-items:center;justify-content:center;padding:16px}
+    .modal.open{display:flex}
+    .modal-card{width:min(100%,850px);max-height:94vh;overflow:auto;background:#eef1f6;border-radius:16px;padding:18px}
+    .modal-card h2{font-size:17px;color:var(--deep);margin:0 0 12px}
+    .pdf-paper{width:100%;min-height:680px;margin:0 0 16px;padding:24px;background:#fff;border:1px solid #d5dbe5;box-shadow:0 2px 14px rgba(0,0,0,.08);color:#111;font:11px/1.35 Arial,sans-serif}
+    .pdf-paper table{width:100%;border-collapse:collapse;table-layout:fixed}
+    .pdf-paper td{vertical-align:middle;overflow-wrap:anywhere}
+    .pdf-header{height:86px;border-bottom:2px solid #000}
+    .pdf-header-logo{width:16%;border-right:1px solid #000;text-align:center;padding:7px}
+    .pdf-header-logo img{max-width:80px;width:100%;height:auto;max-height:52px;object-fit:contain}
+    .pdf-header-title{text-align:center;font-size:17px;font-weight:bold;line-height:1.25;padding:8px;text-transform:uppercase}
+    .pdf-ident td{border:1px solid #000;padding:8px 5px;height:43px;font-weight:bold}
+    .pdf-ident .pdf-index{width:9%;text-align:center}
+    .pdf-ident .pdf-company{width:70%}
+    .pdf-ident .pdf-date{width:21%;text-align:center}
+    .pdf-equip td{width:50%;border:1px solid #000;padding:7px 5px}
+    .pdf-equip.three td{width:33.33%}
+    .pdf-section{background:#0c2168;color:#fff;font-size:12px;font-weight:bold;text-align:center;padding:7px 5px;margin:16px 0 0;break-after:avoid}
+    .pdf-section.first{margin-top:0}
+    .pdf-subsection{background:#eef2fa;border:1px solid #9da9c1;font-weight:bold;padding:6px 8px;margin:11px 0 6px;break-after:avoid}
+    .pdf-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:9px 0 12px}
+    .pdf-photo{border:1px solid #777;padding:7px;break-inside:avoid}
+    .pdf-photo img{width:100%;height:170px;object-fit:contain;display:block}
+    .pdf-photo-caption{border-top:1px solid #ccc;margin-top:6px;padding-top:5px;font-size:10px;overflow-wrap:anywhere}
+    .pdf-empty{border:1px solid #b9c0ca;color:#5b6470;padding:13px;text-align:center;margin:8px 0 12px}
+    .pdf-answer td{border:1px solid #000;padding:7px 6px}
+    .pdf-answer td:last-child{width:25%;text-align:center;font-weight:bold}
+    .pdf-footer{border-top:1px solid #777;margin-top:24px;padding-top:7px;color:#555;font-size:9px;text-align:right}
+    .modal-actions{display:flex;gap:9px}
+    .modal-actions button{flex:1;border:1px solid #cad5e5;border-radius:9px;min-height:42px;background:#fff;color:var(--navy);font-size:13px;font-weight:600}
+    .modal-actions button:last-child{color:#fff;background:var(--primary);border-color:var(--primary)}
+    .toast{position:fixed;z-index:40;left:50%;bottom:30px;transform:translate(-50%,14px);max-width:min(390px,calc(100% - 32px));width:max-content;background:#102f66;color:#fff;border-radius:12px;padding:13px 16px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+    .caption{color:#68758a;font-size:11px;margin:12px;text-align:center}
+    [hidden]{display:none!important}
+    @media(max-width:550px){body{background:#fff}.stage{padding:0}.phone{width:100%;height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none}.caption{display:none}}
+    @media(max-width:550px){.modal{padding:0}.modal-card{width:100%;height:100dvh;max-height:none;border-radius:0;padding:12px}.pdf-paper{padding:8px;font-size:8px;min-height:0}.pdf-header{height:58px}.pdf-header-title{font-size:11px}.pdf-header-logo img{max-height:38px}.pdf-section{font-size:9px;margin-top:10px}.pdf-equip td,.pdf-ident td,.pdf-answer td{padding:4px 3px}.pdf-photo-grid{gap:5px}.pdf-photo{padding:3px}.pdf-photo img{height:90px}.pdf-photo-caption{font-size:7px}}
+    @page{size:A4;margin:16mm}
+    @media print{body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.stage,.modal-actions,.modal-card h2{display:none!important}.modal{position:static;display:block;padding:0;background:#fff}.modal-card{width:100%;max-height:none;overflow:visible;padding:0;background:#fff}.pdf-paper{border:0;box-shadow:none;min-height:0;margin:0;padding:0;font-size:11px}.pdf-header{height:86px}.pdf-header-title{font-size:17px}.pdf-section{font-size:12px;margin-top:16px}.pdf-equip td,.pdf-ident td,.pdf-answer td{padding:7px 5px}.pdf-photo-grid{gap:10px}.pdf-photo{padding:7px}.pdf-photo img{height:170px}.pdf-photo-caption{font-size:10px}}
+  </style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="status-icons">◆ ᯤ ▰</span></div>
+    <header class="app-header"><button class="back" id="back" type="button" aria-label="Voltar"></button><h1 id="barTitle">Levantamento de necessidade</h1></header>
+    <main class="screen-scroll" id="scroller">
+      <section class="page" id="overview">
+        <div class="banner" id="overviewBanner"><span class="banner-icon" data-icon="info"></span><span class="banner-text">Complete as seções abaixo para gerar o levantamento. Fotos e respostas podem ser preenchidas offline.</span><button class="banner-close" data-dismiss="overviewBanner" type="button" aria-label="Fechar dica">×</button></div>
+        <div class="summary"><div class="summary-row"><span data-icon="document"></span><span class="summary-label">Relatório</span><span class="summary-value">Levantamento de necessidade</span></div><div class="summary-row"><span data-icon="business"></span><span class="summary-label">Empresa</span><span class="summary-value" id="summaryCompany">Cliente Exemplo Ltda.</span></div><div class="summary-row"><span data-icon="construct"></span><span class="summary-label">Equipamento</span><span class="summary-value" id="summaryEquipment">Compressor Atlas Copco GA 30</span></div></div>
+        <h2 class="section-label">Preenchimento</h2>
+        <div id="topics"></div>
+        <div class="actions"><button type="button" class="app-button secondary" id="openPdf"><span data-icon="document"></span>Gerar PDF</button><button type="button" class="app-button primary" id="sync"><span data-icon="sync"></span>Sincronizar</button></div>
+      </section>
+      <section class="page" id="equipmentPage" hidden>
+        <div class="banner"><span class="banner-icon" data-icon="info"></span><span class="banner-text">Selecione um equipamento da empresa vinculada a este relatório.</span></div>
+        <label class="field-label" for="equipment">Equipamento</label><select class="field" id="equipment"><option value="ga30">Compressor Atlas Copco GA 30</option><option value="ga22">Compressor GA 22</option><option value="none">Selecionar equipamento</option></select>
+        <div class="selected-equipment" id="equipmentDetails"><strong id="selectedName">Compressor Atlas Copco GA 30</strong><small>Dados do equipamento cadastrado</small><div class="equipment-meta"><div><span>Modelo</span><b id="model">GA 30</b></div><div><span>Número de série</span><b id="serial">AC-2024-001</b></div><div><span>Pressão</span><b id="pressure">10 bar</b></div><div><span>Tensão</span><b id="voltage">380 V</b></div></div></div>
+        <div class="detail-actions"><button class="app-button primary" type="button" id="saveEquipment">Salvar</button></div>
+      </section>
+      <section class="page" id="suppliesPage" hidden><div class="banner"><span class="banner-icon" data-icon="info"></span><span class="banner-text">Marque Sim ou Não para cada insumo. Ao marcar Sim, você pode adicionar fotos.</span></div><h2 class="section-label">Identificação de insumos</h2><div id="supplyList"></div></section>
+      <section class="page" id="platesPage" hidden><div class="banner"><span class="banner-icon" data-icon="info"></span><span class="banner-text">Registre as plaquetas para identificar modelos e especificações.</span></div><h2 class="section-label">Plaquetas</h2><div id="plateList"></div></section>
+      <section class="page" id="galleryPage" hidden><div class="gallery-header"><div class="gallery-icon" data-icon="images"></div><div class="gallery-head-copy"><strong id="galleryTitle">Fotos</strong><span>Registre as condições do atendimento.</span></div><div class="photo-counter"><strong id="galleryCount">0</strong><span id="galleryCountLabel">fotos</span></div></div><div class="photo-grid" id="photoGrid"></div><div class="empty" id="emptyGallery"><div class="empty-icon" data-icon="camera"></div><strong>Nenhuma foto adicionada</strong><p>Use a câmera ou escolha imagens da galeria para documentar este item.</p></div><div class="photo-actions"><button class="camera-button" type="button" id="cameraButton"><span data-icon="camera"></span>Câmera</button><button class="gallery-button" type="button" id="galleryButton"><span data-icon="images"></span>Galeria</button></div><input class="hidden-input" type="file" id="cameraInput" accept="image/*" capture="environment"><input class="hidden-input" type="file" id="galleryInput" accept="image/*" multiple></section>
+    </main>
+  </div>
+  <p class="caption">Prévia HTML do fluxo no padrão do aplicativo · Dados ilustrativos</p>
+</div>
+<div class="modal" id="pdfModal" role="dialog" aria-modal="true" aria-labelledby="pdfTitle"><div class="modal-card"><h2 id="pdfTitle">Prévia do PDF</h2><div class="pdf-paper" id="pdfPaper"></div><div class="modal-actions"><button type="button" id="closePdf">Fechar</button><button type="button" id="printPdf">Imprimir / salvar</button></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+  const paths={back:'<path d="m15 18-6-6 6-6"/>',chevron:'<path d="m9 18 6-6-6-6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',document:'<path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6m-6 4h6"/>',business:'<rect x="3" y="7" width="18" height="14" rx="1"/><path d="M8 7V3h8v4M7 11h2m6 0h2M7 16h2m6 0h2"/>',construct:'<path d="M21 6a5 5 0 0 1-6 6L7 20a2 2 0 0 1-3-3l8-8a5 5 0 0 1 6-6l-3 3 3 3z"/>',images:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><path d="m3 17 5-5 4 4 3-3 6 6"/>',camera:'<path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/>',filter:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',plate:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h7"/>',sync:'<path d="M20 7V3l-4 4 4 4V7a8 8 0 0 0-14-2M4 17v4l4-4-4-4v4a8 8 0 0 0 14 2"/>'};
+  function icon(name,size=19){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.document}</svg>`}
+  document.querySelectorAll('[data-icon]').forEach(node=>node.innerHTML=icon(node.dataset.icon,node.classList.contains('gallery-icon')?25:19));
+  const $=s=>document.querySelector(s);
+  const supplies=[['air_filter','Filtro de ar'],['oil_filter','Filtro de óleo'],['air_oil_separator','Separador ar/óleo'],['pre_coalescing','Coalescente pré'],['post_coalescing','Coalescente pós'],['belts','Correias'],['hoses','Mangueiras']];
+  const plates=[['compressor_nameplate','Plaqueta do compressor'],['dryer_nameplate','Plaqueta do secador'],['motor_nameplate','Plaqueta do motor'],['lubrication_nameplate','Plaqueta de lubrificação'],['unit_nameplate','Plaqueta da unidade']];
+  const reportCompany='Cliente Exemplo Ltda.'; // Definida na criação do relatório.
+  const equipments={ga30:{name:'Compressor Atlas Copco GA 30',model:'GA 30',serial:'AC-2024-001',pressure:'10 bar',voltage:'380 V'},ga22:{name:'Compressor GA 22',model:'GA 22',serial:'AC-2023-019',pressure:'8 bar',voltage:'380 V'}};
+  const photos=new Map(),answers=new Map();
+  let current='overview',galleryGroup=null,galleryParent='overview',galleryTitle='Fotos',toastTimer;
+  const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  function photoCount(group){return (photos.get(group)||[]).length}
+  function groupSummary(group){const n=photoCount(group);return n?`${n} ${n===1?'foto':'fotos'}`:'Adicionar fotos'}
+  function toast(message){const element=$('#toast');element.textContent=message;element.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>element.classList.remove('show'),3500)}
+  function show(screen){current=screen;document.querySelectorAll('main .page').forEach(page=>page.hidden=page.id!==screen);$('#barTitle').textContent=screen==='overview'?'Levantamento de necessidade':screen==='equipmentPage'?'Dados do equipamento':screen==='suppliesPage'?'Identificação de insumos':screen==='platesPage'?'Identificação de plaquetas':galleryTitle;$('#scroller').scrollTop=0;updateOverview()}
+  function goBack(){if(current==='galleryPage')show(galleryParent);else if(current!=='overview')show('overview');else toast('Prévia da tela do novo relatório.')}
+  function topic(title,subtitle,kind,screen){return `<button class="topic" type="button" data-open="${screen}"><span class="topic-icon">${icon(kind,18)}</span><span class="topic-copy"><span class="topic-title">${title}</span><span class="topic-subtitle">${escapeHtml(subtitle)}</span></span><span class="topic-chevron">${icon('chevron',24)}</span></button>`}
+  function updateOverview(){const equipment=equipments[$('#equipment').value];$('#summaryCompany').textContent=reportCompany;$('#summaryEquipment').textContent=equipment?.name||'—';$('#topics').innerHTML=[topic('Dados do equipamento',equipment?.name||'Selecionar equipamento','construct','equipmentPage'),topic('Identificação do compressor externo',groupSummary('external_compressor'),'camera','external_compressor'),topic('Identificação do compressor interno',groupSummary('internal_compressor'),'images','internal_compressor'),topic('Identificação de insumos',`${answers.size} de 7 respondidos`,'filter','suppliesPage'),topic('Identificação de plaquetas',`${plates.reduce((n,[key])=>n+photoCount(key),0)} fotos`,'plate','platesPage')].join('')}
+  function updateEquipment(){const data=equipments[$('#equipment').value];$('#equipmentDetails').hidden=!data;for(const [id,key] of [['selectedName','name'],['model','model'],['serial','serial'],['pressure','pressure'],['voltage','voltage']])$('#'+id).textContent=data?.[key]||'—';updateOverview()}
+  function renderSupplies(){$('#supplyList').innerHTML=supplies.map(([key,label])=>`<div class="supply-card" data-supply="${key}"><div class="supply-top"><span class="supply-icon">${icon('filter',18)}</span><span class="supply-name">${label}</span></div><div class="choice" role="group" aria-label="${label}"><button type="button" data-choice="yes" class="${answers.get(key)==='yes'?'on':''}" aria-pressed="${answers.get(key)==='yes'}">Sim</button><button type="button" data-choice="no" class="${answers.get(key)==='no'?'on':''}" aria-pressed="${answers.get(key)==='no'}">Não</button></div>${answers.get(key)==='yes'?`<button class="item-photo" type="button" data-gallery="${key}">Fotos do item · ${groupSummary(key)} ${icon('chevron',15)}</button>`:''}</div>`).join('')}
+  function renderPlates(){$('#plateList').innerHTML=plates.map(([key,label])=>topic(label,groupSummary(key),'plate',key)).join('')}
+  function openGallery(group,parent,title){galleryGroup=group;galleryParent=parent;galleryTitle=title;renderGallery();show('galleryPage')}
+  function renderGallery(){const items=photos.get(galleryGroup)||[];$('#galleryTitle').textContent=galleryTitle;$('#galleryCount').textContent=items.length;$('#galleryCountLabel').textContent=items.length===1?'foto':'fotos';$('#emptyGallery').hidden=items.length>0;$('#photoGrid').innerHTML=items.map((item,index)=>`<div class="photo-item"><img src="${item.url}" alt="${escapeHtml(item.name)}"><button type="button" data-remove="${index}" aria-label="Remover ${escapeHtml(item.name)}">×</button></div>`).join('')}
+  function addFiles(files){const items=photos.get(galleryGroup)||[];for(const file of files){if(file.type.startsWith('image/'))items.push({name:file.name,url:URL.createObjectURL(file)})}photos.set(galleryGroup,items);renderGallery();updateOverview()}
+  function pdfPhotos(group){const items=photos.get(group)||[];return items.length?`<div class="pdf-photo-grid">${items.map((item,index)=>`<div class="pdf-photo"><img src="${item.url}" alt="${escapeHtml(item.name)}"><div class="pdf-photo-caption">Foto ${index+1} · ${escapeHtml(item.name)}</div></div>`).join('')}</div>`:'<div class="pdf-empty">Nenhuma foto anexada</div>'}
+  function pdfField(label,value){return `<td><strong>${label}:</strong> ${escapeHtml(value||'N/A')}</td>`}
+  function pdfPreview(){
+    const equipment=equipments[$('#equipment').value],date=new Date().toLocaleDateString('pt-BR');
+    $('#pdfPaper').innerHTML=`
+      <table class="pdf-header"><tr><td class="pdf-header-logo"><img src="../assets/logos/GGA.jpg" alt="GGA"></td><td class="pdf-header-title">Levantamento de necessidade</td></tr></table>
+      <table class="pdf-ident"><tr><td class="pdf-index">1</td><td class="pdf-company">Empresa: ${escapeHtml(reportCompany)}</td><td class="pdf-date">Data: ${date}</td></tr></table>
+      <table class="pdf-equip"><tr>${pdfField('Equipamento',equipment?.name)}${pdfField('Número de série',equipment?.serial)}</tr><tr>${pdfField('Modelo',equipment?.model)}${pdfField('Pressão de trabalho',equipment?.pressure)}</tr><tr><td colspan="2"><strong>Tensão de alimentação:</strong> ${escapeHtml(equipment?.voltage||'N/A')}</td></tr></table>
+      <div class="pdf-section">IDENTIFICAÇÃO DO COMPRESSOR EXTERNO</div>${pdfPhotos('external_compressor')}
+      <div class="pdf-section">IDENTIFICAÇÃO DO COMPRESSOR INTERNO</div>${pdfPhotos('internal_compressor')}
+      <div class="pdf-section">IDENTIFICAÇÃO DE INSUMOS</div>
+      <table class="pdf-answer">${supplies.map(([key,label])=>`<tr><td>${escapeHtml(label)}</td><td>${answers.get(key)==='yes'?'Sim':answers.get(key)==='no'?'Não':'Não informado'}</td></tr>`).join('')}</table>
+      ${supplies.filter(([key])=>answers.get(key)==='yes').map(([key,label])=>`<div class="pdf-subsection">${escapeHtml(label)} · Fotos</div>${pdfPhotos(key)}`).join('')}
+      <div class="pdf-section">IDENTIFICAÇÃO DE PLAQUETAS</div>
+      <table class="pdf-answer">${plates.map(([key,label])=>`<tr><td>${escapeHtml(label)}</td><td>${photoCount(key)?`${photoCount(key)} ${photoCount(key)===1?'foto':'fotos'}`:'Sem foto'}</td></tr>`).join('')}</table>
+      ${plates.filter(([key])=>photoCount(key)>0).map(([key,label])=>`<div class="pdf-subsection">${escapeHtml(label)}</div>${pdfPhotos(key)}`).join('')}
+      <div class="pdf-footer">Levantamento de necessidade · ${date}</div>`;
+    $('#pdfModal').classList.add('open');
+  }
+  $('#back').innerHTML=icon('back',25);$('#back').addEventListener('click',goBack);
+  $('#topics').addEventListener('click',event=>{const button=event.target.closest('[data-open]');if(!button)return;const target=button.dataset.open;if(target==='external_compressor')openGallery(target,'overview','Compressor externo');else if(target==='internal_compressor')openGallery(target,'overview','Compressor interno');else show(target)});
+  $('#plateList').addEventListener('click',event=>{const button=event.target.closest('[data-open]');if(button)openGallery(button.dataset.open,'platesPage',plates.find(([key])=>key===button.dataset.open)?.[1]||'Plaquetas')});
+  $('#supplyList').addEventListener('click',event=>{const choice=event.target.closest('[data-choice]');if(choice){answers.set(choice.closest('[data-supply]').dataset.supply,choice.dataset.choice);renderSupplies();updateOverview();return}const button=event.target.closest('[data-gallery]');if(button)openGallery(button.dataset.gallery,'suppliesPage',supplies.find(([key])=>key===button.dataset.gallery)?.[1]||'Insumo')});
+  $('#equipment').addEventListener('change',updateEquipment);$('#saveEquipment').addEventListener('click',()=>{show('overview');toast('Equipamento selecionado no protótipo.')});
+  $('#cameraButton').addEventListener('click',()=>$('#cameraInput').click());$('#galleryButton').addEventListener('click',()=>$('#galleryInput').click());for(const id of ['cameraInput','galleryInput'])$('#'+id).addEventListener('change',event=>{addFiles(event.target.files);event.target.value=''})
+  $('#photoGrid').addEventListener('click',event=>{const button=event.target.closest('[data-remove]');if(!button)return;const items=photos.get(galleryGroup)||[];const [removed]=items.splice(Number(button.dataset.remove),1);if(removed)URL.revokeObjectURL(removed.url);photos.set(galleryGroup,items);renderGallery();updateOverview()});
+  document.querySelectorAll('[data-dismiss]').forEach(button=>button.addEventListener('click',()=>{$('#'+button.dataset.dismiss).hidden=true}));
+  $('#openPdf').addEventListener('click',pdfPreview);$('#closePdf').addEventListener('click',()=>$('#pdfModal').classList.remove('open'));$('#printPdf').addEventListener('click',()=>window.print());$('#pdfModal').addEventListener('click',event=>{if(event.target.id==='pdfModal')$('#pdfModal').classList.remove('open')});document.addEventListener('keydown',event=>{if(event.key==='Escape')$('#pdfModal').classList.remove('open')});
+  $('#sync').addEventListener('click',()=>toast('Prévia visual: sincronização será implementada no aplicativo.'));
+  updateEquipment();renderSupplies();renderPlates();show('overview');
+  if(new URLSearchParams(location.search).has('pdf'))pdfPreview();
+</script>
+</body>
+</html>

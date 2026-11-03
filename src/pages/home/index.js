@@ -3,6 +3,8 @@ import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Alert } from
 import styles from './styles';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getOrderService } from '../../storage/order_service';
+import { getNeedsAssessments } from '../../storage/needs_assessment';
+import { hydrateNeedsMedia } from '../../service/needsAssessmentMedia';
 import { Ionicons } from '@expo/vector-icons';
 import SearchWithAdd from '../../components/SearchWithAdd';
 import { useIsFocused } from '@react-navigation/native';
@@ -10,9 +12,10 @@ import BottomSheetComponent from '../../components/BottomSheet';
 import LottieView from 'lottie-react-native';
 import { isConnectedNetwork } from '../../util/network';
 import { reportsService } from '../../service/reports';
-import { addReportsFromServer } from '../../storage/report';
+import { addReportsFromServer, getReport } from '../../storage/report';
 import { getFirstLoginSyncPrompted, setFirstLoginSyncPrompted } from '../../storage/sync_prefs';
 import { deleteCompany, getAllCompanies } from '../../service/company';
+import { getAllEquipaments } from '../../service/equipament';
 
 export default function Home({ navigation }) {
   const maskCnpj = (doc) => {
@@ -111,6 +114,11 @@ export default function Home({ navigation }) {
       if (!id) continue;
       map[id] = (map[id] || 0) + 1;
     }
+    for (const assessment of await getNeedsAssessments()) {
+      const id = assessment?.company?.id;
+      if (!id) continue;
+      map[id] = (map[id] || 0) + 1;
+    }
 
     setCountsByCompanyId(map);
   }, []);
@@ -155,12 +163,29 @@ export default function Home({ navigation }) {
     });
   }, [navigation]);
 
-  const handleSyncFromServer = async () => {
+  const handleSyncFromServer = async ({ confirmed = false } = {}) => {
     const isConnected = await isConnectedNetwork();
 
     if (!isConnected) {
       Alert.alert('Sem conexão', 'Conecte-se à internet para sincronizar.');
 
+      return;
+    }
+
+    const pendingReports = (await getReport()).filter(report => report?.sync === false);
+    if (pendingReports.length && !confirmed) {
+      Alert.alert(
+        'Substituir alterações locais?',
+        `${pendingReports.length} relatório(s) possui(em) alterações pendentes. Para relatórios que já existem no servidor, as alterações e fotos locais pendentes serão substituídas pela versão mais recente do servidor.`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Substituir e sincronizar',
+            style: 'destructive',
+            onPress: () => { handleSyncFromServer({ confirmed: true }); },
+          },
+        ],
+      );
       return;
     }
 
@@ -198,10 +223,22 @@ export default function Home({ navigation }) {
       console.log(`[sync] fetch total (${allReports.length} relatórios): ${Date.now() - tFetch}ms`);
 
       const tAdd = Date.now();
-      await addReportsFromServer(allReports);
+      await addReportsFromServer(allReports, { replaceExistingWithServer: true });
       console.log(`[sync] addReportsFromServer (lote ${allReports.length}): ${Date.now() - tAdd}ms`);
-
-      setSyncText(`Relatórios sincronizados com sucesso.`);
+      setSyncText('Baixando fotos novas dos levantamentos...');
+      await hydrateNeedsMedia(count => setSyncText(`${count} foto(s) baixada(s) para uso offline...`));
+      const companyResponse = await getAllCompanies();
+      if (companyResponse.success) {
+        const companyList = companyResponse.data || [];
+        for (let start = 0; start < companyList.length; start += 4) {
+          setSyncText(`Preparando equipamentos offline (${Math.min(start + 4, companyList.length)}/${companyList.length})...`);
+          await Promise.all(companyList.slice(start, start + 4).map(async company => {
+            try { await getAllEquipaments(company.id); } catch (_) { /* retry on next sync */ }
+          }));
+        }
+      }
+      await loadCompanies();
+      setSyncText(`Relatórios, fotos e cadastros sincronizados com sucesso.`);
       setSyncStatus('success');
 
       const tCounts = Date.now();

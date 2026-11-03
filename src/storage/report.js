@@ -3,6 +3,7 @@ import { getCurrentDate } from "../util/date";
 import { addOrderService, addOrderServiceFromServer, getOrderService, getOrderServiceById, removeOrderService, replaceAllOrderServices } from "./order_service";
 import { ORDEM_SERVICE } from "./types/ordem_service";
 import { REPORT } from "./types/report";
+import { addNeedsAssessment, getNeedsAssessmentById, getNeedsAssessments, mapRemoteNeedsAssessment, removeNeedsAssessment, replaceAllNeedsAssessments, updateNeedsAssessment } from "./needs_assessment";
 import uuid from 'react-native-uuid';
 
 
@@ -40,12 +41,31 @@ export async function addReport() {
         id: id,
         id_report: idOrderService,
         created_at: date,
+        type: 'ORDEM_SERVICE',
     }
 
     reports.push(report);
 
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
 
+    return report;
+}
+
+export async function addNeedsAssessmentReport(company) {
+    if (!company?.id) throw new Error('Selecione a empresa do relatório.');
+    const idReference = await addNeedsAssessment(company);
+    const report = {
+        ...REPORT,
+        id: String(uuid.v4()),
+        id_report: idReference,
+        type: 'NEEDS_ASSESSMENT',
+        company_id: company.id,
+        company_name: company.name || '',
+        created_at: getCurrentDate(),
+    };
+    const list = await getReport();
+    list.push(report);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(list));
     return report;
 }
 
@@ -110,55 +130,86 @@ export async function addReportFromServer(report, existingReports) {
 // Versão em lote do addReportFromServer: faz todo o processamento em memória
 // e grava no AsyncStorage apenas uma vez (relatórios e ordens de serviço),
 // evitando o custo O(n²) de ler/serializar/escrever as listas a cada item.
-export async function addReportsFromServer(serverReports) {
-    const existingReports = await getReport();
-    const orderServiceList = await getOrderService();
+export async function addReportsFromServer(serverReports, { replaceExistingWithServer = false } = {}) {
+    const reportMap = new Map((await getReport()).map(item => [item.id, item]));
+    const osMap = new Map((await getOrderService()).map(item => [item.id, item]));
+    const needsMap = new Map((await getNeedsAssessments()).map(item => [item.id, item]));
 
-    // Indexa por id para lookup/dedupe em O(1).
-    const reportMap = new Map();
-    for (const r of existingReports) {
-        if (r?.id != null) reportMap.set(r.id, r);
-    }
+    for (const entry of serverReports) {
+        const serverReport = entry.report;
+        if (!serverReport?.id || !serverReport?.id_reference) continue;
+        const existing = reportMap.get(serverReport.id);
+        // Background imports preserve offline edits. An explicit server sync can
+        // intentionally replace them with the server's current version.
+        if (existing && existing.sync === false && !replaceExistingWithServer) continue;
 
-    const osMap = new Map();
-    for (const os of orderServiceList) {
-        if (os?.id != null) osMap.set(os.id, os);
-    }
-
-    for (const report of serverReports) {
-        const reportId = report.report?.id;
-
-        // Se já existe localmente, remove o relatório antigo e a OS vinculada.
-        const existingReport = reportMap.get(reportId);
-        if (existingReport) {
-            reportMap.delete(reportId);
-            if (existingReport.id_report != null) {
-                osMap.delete(existingReport.id_report);
-            }
-        }
-
-        const newReport = {
+        const isNeeds = serverReport.type === 'NEEDS_ASSESSMENT';
+        const reference = isNeeds ? entry.needs_assessment : entry.ordem_service;
+        if (!reference) continue;
+        const previousReference = isNeeds
+            ? needsMap.get(serverReport.id_reference)
+            : osMap.get(serverReport.id_reference);
+        const nextReport = {
             ...REPORT,
-            id: reportId,
-            created_at: report.report?.created_at,
-            id_report: report.ordem_service?.id,
-            OS_number: report.ordem_service?.OS_number,
-            company_name: report.ordem_service?.company?.name,
-            equipament_name: report.ordem_service?.equipament?.name,
+            id: serverReport.id,
+            id_report: serverReport.id_reference,
+            type: serverReport.type || 'ORDEM_SERVICE',
+            created_at: serverReport.created_at,
+            company_id: reference.company?.id || reference.id_company || '',
+            company_name: reference.company?.name || '',
+            equipament_name: reference.equipament?.name || '',
+            OS_number: isNeeds ? '' : reference.OS_number,
             sync: true,
         };
-
-        reportMap.set(reportId, newReport);
-
-        const orderServiceDto = mapRemoteToOrderService(report?.ordem_service);
-        if (orderServiceDto?.id != null) {
+        reportMap.set(nextReport.id, nextReport);
+        if (isNeeds) {
+            needsMap.set(reference.id, mapRemoteNeedsAssessment(
+                reference, entry.media_manifest || [], previousReference
+            ));
+        } else {
+            const orderServiceDto = mapRemoteToOrderService(reference);
+            // Preserve cached files only during a non-destructive background import.
+            if (previousReference?.media && !replaceExistingWithServer) {
+                orderServiceDto.media = previousReference.media;
+                orderServiceDto.attachments = previousReference.attachments || [];
+                orderServiceDto.attachments_notes = previousReference.attachments_notes || {};
+                orderServiceDto.signature = previousReference.signature || null;
+            }
             osMap.set(orderServiceDto.id, orderServiceDto);
         }
     }
 
-    // Grava cada lista uma única vez.
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(reportMap.values())));
-    await replaceAllOrderServices(Array.from(osMap.values()));
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([...reportMap.values()]));
+    await replaceAllOrderServices([...osMap.values()]);
+    await replaceAllNeedsAssessments([...needsMap.values()]);
+}
+
+export async function replaceNeedsFromServer(entry) {
+    const serverReport = entry?.report;
+    const reference = entry?.needs_assessment;
+    if (!serverReport?.id || !reference?.id) throw new Error('Levantamento remoto incompleto.');
+    const reports = await getReport();
+    const needsList = await getNeedsAssessments();
+    const local = needsList.find(item => item.id === reference.id);
+    const nextNeeds = mapRemoteNeedsAssessment(reference, entry.media_manifest || [], local);
+    const nextReport = {
+        ...REPORT,
+        id: serverReport.id,
+        id_report: reference.id,
+        type: 'NEEDS_ASSESSMENT',
+        created_at: serverReport.created_at,
+        company_id: reference.company?.id || reference.id_company,
+        company_name: reference.company?.name || '',
+        equipament_name: reference.equipament?.name || '',
+        sync: true,
+    };
+    await replaceAllNeedsAssessments([
+        ...needsList.filter(item => item.id !== reference.id), nextNeeds,
+    ]);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([
+        ...reports.filter(item => item.id !== serverReport.id), nextReport,
+    ]));
+    return { report: nextReport, assessment: nextNeeds };
 }
 
 export async function updateReport(id, partialDto) {
@@ -186,9 +237,9 @@ export async function removeReport(id) {
   const reports = await getReport();
   const report = reports.find(r => r.id === id);
   if (!report) return false;
-  // remove ordem de serviço vinculada
   if (report.id_report) {
-    await removeOrderService(report.id_report);
+    if (report.type === 'NEEDS_ASSESSMENT') await removeNeedsAssessment(report.id_report);
+    else await removeOrderService(report.id_report);
   }
   const filtered = reports.filter(r => r.id !== id);
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
@@ -197,28 +248,37 @@ export async function removeReport(id) {
 
 export async function duplicateReport(id) {
   const reports = await getReport();
-  const original = reports.find(r => r.id === id);
+  const original = reports.find(item => item.id === id);
   if (!original) return null;
-
-  // clonar OS vinculada
-  const os = await getOrderServiceById(original.id_report);
-  const newOrderServiceId = await addOrderService({ ...(os || {}) });
-
-  const newId = uuid.v4();
-  const date = getCurrentDate();
-
-  const newReport = {
+  const isNeeds = original.type === 'NEEDS_ASSESSMENT';
+  let referenceId;
+  if (isNeeds) {
+    const source = await getNeedsAssessmentById(original.id_report);
+    if (!source?.company) return null;
+    referenceId = await addNeedsAssessment(source.company);
+    await updateNeedsAssessment(referenceId, {
+      ...source,
+      id: referenceId,
+      photos: [],
+      baseMedia: [],
+      remote_updated_at: null,
+    });
+  } else {
+    const source = await getOrderServiceById(original.id_report);
+    referenceId = await addOrderService({ ...(source || {}) });
+  }
+  const report = {
     ...REPORT,
-    id: newId,
-    id_report: newOrderServiceId,
-    created_at: date,
-    OS_number: original.OS_number ?? '',
-    company_name: original.company_name ?? '',
-    equipament_name: original.equipament_name ?? '',
+    id: String(uuid.v4()),
+    id_report: referenceId,
+    type: isNeeds ? 'NEEDS_ASSESSMENT' : 'ORDEM_SERVICE',
+    created_at: getCurrentDate(),
+    OS_number: isNeeds ? '' : original.OS_number || '',
+    company_id: original.company_id || '',
+    company_name: original.company_name || '',
+    equipament_name: original.equipament_name || '',
   };
-
-  const updated = [...reports, newReport];
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-
-  return newReport;
+  reports.push(report);
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
+  return report;
 }

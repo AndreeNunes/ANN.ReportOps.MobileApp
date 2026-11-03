@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { View } from "react-native";
 import Button from "../../../../../components/Button";
 import { updateOrderService } from "../../../../../storage/order_service";
 import { useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import MaskedInput from "../../../../../components/MaskedInput";
 import InfoBanner from "../../../../../components/InfoBanner";
 import { updateReport } from "../../../../../storage/report";
 import { SafeAreaView } from "react-native-safe-area-context";
+import KeyboardAwareForm from "../../../../../components/KeyboardAwareForm";
 
 export default function DataRequiredReadings({ route, navigation }) {
   const id = route?.params?.id || null;
@@ -134,15 +135,10 @@ export default function DataRequiredReadings({ route, navigation }) {
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      <KeyboardAwareForm
+        style={styles.container}
+        contentContainerStyle={{ paddingBottom: 64 }}
       >
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={{ paddingBottom: 64 }}
-          keyboardShouldPersistTaps="handled"
-        >
           <InfoBanner
             storageKey="@banner_suffix_auto_assignment"
             message="Todos os sufixos serão atribuídos automaticamente no relatório."
@@ -405,8 +401,7 @@ export default function DataRequiredReadings({ route, navigation }) {
           <View style={{ height: 32 }} />
 
           <Button title="Salvar" onPress={handleSave} style={{ marginTop: 16 }} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareForm>
     </SafeAreaView>
   )
 }

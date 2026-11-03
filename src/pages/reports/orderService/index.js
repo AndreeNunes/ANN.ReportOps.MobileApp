@@ -17,6 +17,7 @@ import InfoBanner from "../../../components/InfoBanner";
 import BottomSheetComponent from "../../../components/BottomSheet";
 import LottieView from "lottie-react-native";
 import { updateReport } from "../../../storage/report";
+import { getRemoteMedia, syncReportMedia } from "../../../service/reportOrdemServiceAttachment";
 
 export default function AddReportOrderService({ navigation, route }) {
   const id = route?.params?.id || null;
@@ -29,6 +30,7 @@ export default function AddReportOrderService({ navigation, route }) {
   const orderService = useRef({});
   const loadingSheetRef = useRef(null);
   const [syncStatus, setSyncStatus] = useState('idle');
+  const [syncText, setSyncText] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -218,6 +220,26 @@ export default function AddReportOrderService({ navigation, route }) {
 
     const dto = { ...orderService.current, logo: logoUri };
 
+    if (dto.id) {
+      try {
+        const remoteMedia = await getRemoteMedia(dto.id);
+        const remotePhotos = remoteMedia.filter((item) => item.type === 'photo');
+        if (!dto.attachments || dto.attachments.length === 0) {
+          dto.attachments = remotePhotos.map((item) => item.download_url);
+          dto.attachments_notes = Object.fromEntries(
+            remotePhotos
+              .filter((item) => item.note)
+              .map((item) => [item.download_url, item.note])
+          );
+        }
+        const remoteSignature = remoteMedia.find((item) => item.type === 'signature');
+        if (remoteSignature?.download_url) dto.signature = remoteSignature.download_url;
+      } catch (_error) {
+        // O PDF continua disponível com as mídias locais que já existirem.
+      }
+    }
+
+
     const html = reportTemplate(dto);
 
     const options = {
@@ -232,45 +254,40 @@ export default function AddReportOrderService({ navigation, route }) {
 
   const handleSync = async () => {
     const startAt = Date.now();
-
     setSyncStatus('loading');
-
+    setSyncText('Sincronizando relatório e mídias...');
     loadingSheetRef.current?.expand();
-
-    const isConnected = await isConnectedNetwork();
-
-    if (!isConnected) {
-      setSyncStatus('error');
-      setTimeout(() => loadingSheetRef.current?.close(), 1200);
-      return;
-    }
-
-    const requestReport = {
-      id: id,
-      id_reference: idReport,
-      type: "ORDEM_SERVICE",
-    }
-
-    console.log("requestReport -> ", requestReport)
-
-    const response = await reportsService.addReport(requestReport);
-
-    console.log("response -> ", response.status, response.data)
 
     const finish = (status) => {
       const elapsed = Date.now() - startAt;
-
       const wait = elapsed < 900 ? 900 - elapsed : 0;
-
       setTimeout(() => {
         setSyncStatus(status);
-
         setTimeout(() => loadingSheetRef.current?.close(), 1100);
       }, wait);
     };
 
+    try {
+      if (!await isConnectedNetwork()) {
+        throw new Error('Sem conexão com a internet.');
+      }
 
-    if (response.success) {
+      const response = await reportsService.addReport({
+        id,
+        id_reference: idReport,
+        type: 'ORDEM_SERVICE',
+      });
+
+      if (!response.success) {
+        throw new Error(response.message || 'Não foi possível sincronizar o relatório.');
+      }
+
+      if (orderService.current?.closing_start_time) {
+        orderService.current.closing_start_time = formatSendRequestDate(orderService.current.closing_start_time);
+      }
+      if (orderService.current?.closing_end_time) {
+        orderService.current.closing_end_time = formatSendRequestDate(orderService.current.closing_end_time);
+      }
 
       const requestReference = {
         id: idReport,
@@ -278,50 +295,28 @@ export default function AddReportOrderService({ navigation, route }) {
           ...orderService.current,
           id_company: orderService.current?.company?.id,
           id_equipament: orderService.current?.equipament?.id,
-        }
+        },
+      };
+
+      const responseReference = response.is_exists
+        ? await reportsService.putReportReference(requestReference)
+        : await reportsService.addReportReference(requestReference);
+
+      if (!responseReference.success) {
+        throw new Error(responseReference.message || 'Não foi possível salvar o relatório.');
       }
 
-      console.log("requestReference -> ", requestReference)
+      await syncReportMedia({
+        orderServiceId: idReport,
+        orderService: orderService.current,
+      });
 
-      console.log("is_exists -> ", response.is_exists)
-
-      if (response.is_exists) {
-        if (orderService.current?.closing_start_time) {
-          orderService.current.closing_start_time = formatSendRequestDate(orderService.current.closing_start_time);
-        }
-
-        if (orderService.current?.closing_end_time) {
-          orderService.current.closing_end_time = formatSendRequestDate(orderService.current.closing_end_time);
-        }
-
-        const requestReference = {
-          id: idReport,
-          order_service: {
-            ...orderService.current,
-            id_company: orderService.current?.company?.id,
-            id_equipament: orderService.current?.equipament?.id,
-          }
-        }
-
-        const responseReference = await reportsService.putReportReference(requestReference);
-
-        if (responseReference.success) {
-          await updateReport(idReport, { sync: true });
-        }
-
-        finish(responseReference.success ? 'success' : 'error');
-
-        return;
-      }
-
-      const responseReference = await reportsService.addReportReference(requestReference);
-
-      if (responseReference.success) {
-        await updateReport(idReport, { sync: true });
-      }
-
-      finish(responseReference.success ? 'success' : 'error');
-    } else {
+      await updateReport(idReport, { sync: true });
+      setSyncText('Relatório, fotos e assinatura sincronizados.');
+      finish('success');
+    } catch (error) {
+      console.error('Erro ao sincronizar relatório:', error);
+      setSyncText(error?.message || 'Falha ao sincronizar o relatório.');
       finish('error');
     }
   }
@@ -480,11 +475,11 @@ export default function AddReportOrderService({ navigation, route }) {
           />
         )}
         <Text style={{ marginTop: 8, fontFamily: 'Inter-Regular', color: '#333' }}>
-          {syncStatus === 'loading'
+          {syncText || (syncStatus === 'loading'
             ? 'Enviando dados...'
             : syncStatus === 'success'
             ? 'Dados sincronizados com sucesso!'
-            : 'Ocorreu um erro na sincronização.'}
+            : 'Ocorreu um erro na sincronização.')}
         </Text>
       </View>
     </BottomSheetComponent>

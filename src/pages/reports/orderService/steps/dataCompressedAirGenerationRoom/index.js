@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { View } from "react-native";
 import SegmentedRadio from "../../../../../components/SegmentedRadio";
 import TextInput from "../../../../../components/TextInput";
 import Button from "../../../../../components/Button";
@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import styles from "./styles";
 import { updateOrderService } from "../../../../../storage/order_service";
 import { updateReport } from "../../../../../storage/report";
+import KeyboardAwareForm from "../../../../../components/KeyboardAwareForm";
 
 export default function DataCompressedAirGenerationRoom({ route, navigation }) {
   const id = route?.params?.id || null;
@@ -78,15 +79,10 @@ export default function DataCompressedAirGenerationRoom({ route, navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <KeyboardAwareForm
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: 64 }}
     >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ paddingBottom: 64 }}
-        keyboardShouldPersistTaps="handled"
-      >
 
         <SegmentedRadio
           label="Equipamento possui duto para retirada de ar quente regularizado?"
@@ -292,7 +288,6 @@ export default function DataCompressedAirGenerationRoom({ route, navigation }) {
         <View style={{ height: 32 }} />
 
         <Button title="Salvar" onPress={handleSave} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareForm>
   )
 }

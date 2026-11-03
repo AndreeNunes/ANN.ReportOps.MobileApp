@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, View } from "react-native";
+import { Alert, View } from "react-native";
 import TextInput from "../../../../../../components/TextInput";
 import styles from "../styles";
-import { ScrollView } from "react-native-gesture-handler";
 import Button from "../../../../../../components/Button";
 import { createEquipaments, updateEquipament } from "../../../../../../service/equipament";
 import SegmentedRadio from "../../../../../../components/SegmentedRadio";
 import MaskedInput from "../../../../../../components/MaskedInput";
 import InfoBanner from "../../../../../../components/InfoBanner";
 import Toast from "react-native-toast-message";
+import KeyboardAwareForm from "../../../../../../components/KeyboardAwareForm";
 
 export default function AddEquipament({ route, navigation }) {
   const companyId = route?.params?.orderService?.company?.id || null;
@@ -90,15 +90,10 @@ export default function AddEquipament({ route, navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <KeyboardAwareForm
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: 100 }}
     >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        keyboardShouldPersistTaps="handled"
-      >
         <InfoBanner
           storageKey="@banner_suffix_auto_assignment"
           message="Todos os sufixos serão atribuídos automaticamente no relatório."
@@ -239,7 +234,6 @@ export default function AddEquipament({ route, navigation }) {
           loading={isSaving}
           style={{ marginTop: 16 }}
         />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareForm>
   );
 }

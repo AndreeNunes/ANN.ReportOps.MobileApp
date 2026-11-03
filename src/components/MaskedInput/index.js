@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
 import MaskInput, { createNumberMask } from 'react-native-mask-input';
 import { styles } from './styles';
+import { useKeyboardAwareForm } from '../KeyboardAwareForm';
 
 export default function MaskedInput({
   label,
@@ -20,6 +21,13 @@ export default function MaskedInput({
   },
   keyboardType = 'default',
   editable = true,
+  inputRef,
+  nextInputRef,
+  onFocus,
+  onSubmitEditing,
+  returnKeyType,
+  blurOnSubmit,
+  submitBehavior,
   hint,
   style,
   inputStyle,
@@ -28,6 +36,45 @@ export default function MaskedInput({
   suffixTextStyle,
   ...props
 }) {
+  const nativeInputRef = useRef(null);
+  const keyboardAwareForm = useKeyboardAwareForm();
+
+  useEffect(() => {
+    if (!editable || !keyboardAwareForm?.registerInput) return undefined;
+    return keyboardAwareForm.registerInput(nativeInputRef);
+  }, [editable, keyboardAwareForm?.registerInput]);
+
+  const setInputRef = (node) => {
+    nativeInputRef.current = node;
+
+    if (typeof inputRef === 'function') {
+      inputRef(node);
+    } else if (inputRef) {
+      inputRef.current = node;
+    }
+  };
+
+  const hasNextInput = !!nextInputRef?.current?.focus
+    || !!keyboardAwareForm?.hasNextInput?.(nativeInputRef);
+
+  const handleFocus = (event) => {
+    keyboardAwareForm?.scrollToFocusedInput?.(nativeInputRef);
+    onFocus?.(event);
+  };
+
+  const handleSubmitEditing = (event) => {
+    if (nextInputRef?.current?.focus) {
+      nextInputRef.current.focus();
+      return;
+    }
+
+    if (keyboardAwareForm?.focusNextInput?.(nativeInputRef)) {
+      return;
+    }
+
+    onSubmitEditing?.(event);
+  };
+
   const buildMask = (pat) => {
     if (!pat) return undefined;
     const arr = [];
@@ -53,6 +100,7 @@ export default function MaskedInput({
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <View style={[styles.inputContainer, style]}>
         <MaskInput
+          ref={setInputRef}
           value={value}
           onChangeText={(masked, unmasked) => {
             onChangeText && onChangeText(masked);
@@ -63,6 +111,11 @@ export default function MaskedInput({
           mask={effectiveMask}
           keyboardType={keyboardType}
           editable={editable}
+          returnKeyType={returnKeyType || (hasNextInput ? 'next' : undefined)}
+          blurOnSubmit={blurOnSubmit ?? !hasNextInput}
+          submitBehavior={submitBehavior || (hasNextInput ? 'submit' : undefined)}
+          onFocus={handleFocus}
+          onSubmitEditing={handleSubmitEditing}
           style={[styles.input, suffixText ? styles.inputWithSuffix : null, inputStyle]}
           {...props}
         />

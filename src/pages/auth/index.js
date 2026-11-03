@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import TextInput from "../../components/TextInput";
 import styles from "./styles";
@@ -12,6 +12,7 @@ const Auth = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const passwordInputRef = useRef(null);
 
   const handleLogin = async () => {
     if (!email?.trim()) {
@@ -68,6 +69,7 @@ const Auth = ({ navigation }) => {
               disabled={loading}
               keyboardType="email-address"
               autoCapitalize="none"
+              nextInputRef={passwordInputRef}
             />
 
             <View style={styles.spacer} />
@@ -79,6 +81,9 @@ const Auth = ({ navigation }) => {
               onChangeText={setPassword}
               secureTextEntry={true}
               disabled={loading}
+              inputRef={passwordInputRef}
+              returnKeyType="done"
+              onSubmitEditing={handleLogin}
             />
 
             <TouchableOpacity style={styles.forgotContainer} activeOpacity={0.7} onPress={() => {

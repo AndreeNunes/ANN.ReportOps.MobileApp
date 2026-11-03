@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, ScrollView, View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import TextInput from "../../../../../components/TextInput";
 import { useEffect, useRef, useState } from "react";
 import Button from "../../../../../components/Button";
@@ -8,6 +8,7 @@ import InfoBanner from "../../../../../components/InfoBanner";
 import { updateReport } from "../../../../../storage/report";
 import BottomSheetComponent from "../../../../../components/BottomSheet";
 import { Ionicons } from "@expo/vector-icons";
+import KeyboardAwareForm from "../../../../../components/KeyboardAwareForm";
 
 export default function DataGeneralServiceNotes({ route, navigation }) {
     const id = route?.params?.id || null;
@@ -36,8 +37,9 @@ export default function DataGeneralServiceNotes({ route, navigation }) {
         "Manutenção preventiva",
         "Manutenção corretiva",
         "Partida técnica",
-        "Instalação e partida técnica",
-        "Visita técnica"
+        "Entrega e partida técnica",
+        "Visita técnica",
+        "Retirada de Equipamento"
     ];
 
     const handleSave = async () => {
@@ -61,14 +63,10 @@ export default function DataGeneralServiceNotes({ route, navigation }) {
     }
 
     return (
-        <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-            <ScrollView
+        <>
+            <KeyboardAwareForm
                 style={styles.container}
                 contentContainerStyle={{ paddingBottom: 64 }}
-                keyboardShouldPersistTaps="handled"
             >
                 <InfoBanner
                     storageKey="@banner_semicolon_topics_dismissed_general_notes"
@@ -137,7 +135,7 @@ export default function DataGeneralServiceNotes({ route, navigation }) {
                 <View style={{ height: 32 }} />
 
                 <Button title="Salvar" onPress={handleSave} />
-            </ScrollView>
+            </KeyboardAwareForm>
             <BottomSheetComponent bottomSheetRef={reasonSheetRef} title="Selecionar motivo">
                 <View style={{ paddingHorizontal: 8, marginBottom: 64 }}>
                     {reasonVisitOptions.map((opt) => {
@@ -159,6 +157,6 @@ export default function DataGeneralServiceNotes({ route, navigation }) {
                     })}
                 </View>
             </BottomSheetComponent>
-        </KeyboardAvoidingView>
+        </>
     )
 }

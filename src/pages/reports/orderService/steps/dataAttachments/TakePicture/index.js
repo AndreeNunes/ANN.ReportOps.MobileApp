@@ -1,13 +1,13 @@
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { useRef, useState } from 'react'
-import { View, Text, TouchableOpacity, ActivityIndicator, Linking } from 'react-native'
+import { View, Text, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Linking, Platform } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { addAttachment } from '../../../../../../service/reportOrdemServiceAttachment'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import TextInput from '../../../../../../components/TextInput'
 import Button from '../../../../../../components/Button'
 import { getOrderServiceById, updateOrderService } from '../../../../../../storage/order_service'
 import * as MediaLibrary from 'expo-media-library'
+import { persistLocalMedia } from '../../../../../../service/reportOrdemServiceAttachment'
 
 export default function TakePicture({ navigation, route }) {
   const cameraRef = useRef(null)
@@ -82,18 +82,22 @@ export default function TakePicture({ navigation, route }) {
     try {
       setIsSaving(true)
 
+      const savedPhotoUri = reportId
+        ? await persistLocalMedia(capturedUri, reportId, 'photo')
+        : capturedUri;
+
       if (reportId) {
-        const current = await getOrderServiceById(reportId)
-        const existingNotes = current?.attachments_notes || {}
-        const nextNotes = { ...existingNotes }
+        const current = await getOrderServiceById(reportId);
+        const existingNotes = current?.attachments_notes || {};
+        const nextNotes = { ...existingNotes };
         if (observation && observation.trim().length > 0) {
-          nextNotes[capturedUri] = observation.trim()
+          nextNotes[savedPhotoUri] = observation.trim();
         }
-        await updateOrderService(reportId, { attachments_notes: nextNotes })
+        await updateOrderService(reportId, { attachments_notes: nextNotes });
       }
 
       if (onPhotoTaken) {
-        onPhotoTaken(capturedUri)
+        onPhotoTaken(savedPhotoUri);
       }
       navigation.goBack()
     } finally {
@@ -104,7 +108,11 @@ export default function TakePicture({ navigation, route }) {
   if (capturedUri) {
     return (
       <SafeAreaView style={{ flex: 1, padding: 16 }} edges={['bottom']}>
-        <Text style={{ fontSize: 18, marginBottom: 12 }}>Deseja adicionar uma observação?</Text>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <Text style={{ fontSize: 18, marginBottom: 12 }}>Deseja adicionar uma observação?</Text>
         <TextInput
           label=""
           placeholder="Digite a observação (opcional)"
@@ -114,7 +122,8 @@ export default function TakePicture({ navigation, route }) {
           numberOfLines={6}
         />
         <View style={{ flex: 1 }} />
-        <Button title="Salvar" onPress={handleSaveObservation} loading={isSaving} />
+          <Button title="Salvar" onPress={handleSaveObservation} loading={isSaving} />
+        </KeyboardAvoidingView>
       </SafeAreaView>
     )
   }

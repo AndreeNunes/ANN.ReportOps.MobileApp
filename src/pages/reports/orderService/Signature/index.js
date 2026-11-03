@@ -2,8 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SignatureView from 'react-native-signature-canvas';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Alert, View, TouchableOpacity, Text } from 'react-native';
+import { Alert, View, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { updateOrderService } from '../../../../storage/order_service';
+import { updateReport } from '../../../../storage/report';
 import { Ionicons } from '@expo/vector-icons';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
@@ -11,6 +12,8 @@ export default function Signature({ route, navigation }) {
     const id = route?.params?.id || null;
     const orderService = route?.params?.orderService || null;
     const signatureRef = useRef(null);
+    const { width, height } = useWindowDimensions();
+    const isLandscape = width > height;
 
     useEffect(() => {
         const lockLandscape = async () => {
@@ -22,8 +25,8 @@ export default function Signature({ route, navigation }) {
         };
         lockLandscape();
         return () => {
-            // tenta voltar para retrato ao sair
-            ScreenOrientation.unlockAsync().catch(() => {});
+            // As demais telas foram pensadas para retrato.
+            ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
         };
     }, []);
 
@@ -47,6 +50,7 @@ export default function Signature({ route, navigation }) {
             await FileSystem.writeAsStringAsync(filepath, base64, { encoding });
 
             await updateOrderService(id, { signature: filepath });
+            await updateReport(id, { sync: false });
 
             navigation.goBack();
         } catch (e) {
@@ -57,31 +61,44 @@ export default function Signature({ route, navigation }) {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, flexDirection: isLandscape ? 'row' : 'column' }}>
                 <SignatureView
                     ref={signatureRef}
+                    style={{ flex: 1 }}
                     onOK={handleOK}
                     onEmpty={() => Alert.alert('Atenção', 'Desenhe a assinatura antes de salvar.')}
                     descriptionText="Assine aqui"
                     clearText="Limpar"
                     confirmText="Salvar"
                     webStyle={`
-                        .m-signature-pad { border: none; }
+                        html, body, .rotated-false, .m-signature-pad, .m-signature-pad--body {
+                            width: 100%;
+                            height: 100%;
+                            overflow: hidden;
+                        }
+                        .m-signature-pad, .m-signature-pad--body { border: none; }
                         .m-signature-pad--footer { display: none; }
+                        .m-signature-pad--body canvas { touch-action: none; }
                     `}
+                    webviewProps={{
+                        injectedJavaScript: `
+                            window.addEventListener('resize', function () {
+                                if (typeof resizeCanvas === 'function') resizeCanvas();
+                            });
+                            true;
+                        `,
+                    }}
                     backgroundColor="#ffffff"
                     penColor="#000000"
                 />
 
                 <View
                     style={{
-                        position: 'absolute',
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        width: 84,
-                        paddingHorizontal: 12,
-                        paddingVertical: 16,
+                        width: isLandscape ? 84 : '100%',
+                        minHeight: isLandscape ? undefined : 80,
+                        flexDirection: isLandscape ? 'column' : 'row',
+                        paddingHorizontal: isLandscape ? 12 : 16,
+                        paddingVertical: isLandscape ? 16 : 12,
                         backgroundColor: 'rgba(255,255,255,0.85)',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -99,7 +116,8 @@ export default function Signature({ route, navigation }) {
                             alignItems: 'center',
                             justifyContent: 'center',
                             backgroundColor: '#f2f2f2',
-                            marginBottom: 16,
+                            marginRight: isLandscape ? 0 : 16,
+                            marginBottom: isLandscape ? 16 : 0,
                         }}
                     >
                         <Ionicons name="trash-outline" size={24} color="#333" accessibilityLabel="Limpar assinatura" />

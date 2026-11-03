@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, View } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
+import { View } from "react-native";
 import TextInput from "../../../../../../components/TextInput";
 import MaskedInput from "../../../../../../components/MaskedInput";
 import Button from "../../../../../../components/Button";
@@ -8,6 +7,7 @@ import InfoBanner from "../../../../../../components/InfoBanner";
 import Toast from "react-native-toast-message";
 import { createCompany, getAddressByCep, getAllCompanies, updateCompany } from "../../../../../../service/company";
 import styles from "./styles";
+import KeyboardAwareForm from "../../../../../../components/KeyboardAwareForm";
 
 export default function AddCompany({ route, navigation }) {
   const company = route?.params?.company || null;
@@ -133,15 +133,10 @@ export default function AddCompany({ route, navigation }) {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <KeyboardAwareForm
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: 100 }}
     >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        keyboardShouldPersistTaps="handled"
-      >
         <InfoBanner
           storageKey="@banner_suffix_auto_assignment"
           message={isEdit ? "Atualize os dados da empresa e toque em Salvar alterações." : "Preencha os dados e toque em Adicionar empresa."}
@@ -220,7 +215,6 @@ export default function AddCompany({ route, navigation }) {
         <View style={{ height: 32 }} />
 
         <Button title={isEdit ? "Salvar alterações" : "Adicionar empresa"} onPress={handleSave} loading={isSaving} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareForm>
   );
 }

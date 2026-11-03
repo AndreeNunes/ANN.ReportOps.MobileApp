@@ -1,7 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, TextInput as RNTextInput, Text, TouchableOpacity } from 'react-native';
 import { styles } from './styles';
 import { Ionicons } from '@expo/vector-icons';
+import { useKeyboardAwareForm } from '../KeyboardAwareForm';
 
 const TextInput = ({
   label,
@@ -13,6 +14,7 @@ const TextInput = ({
   keyboardType = 'default',
   autoCapitalize = 'none',
   disabled = false,
+  editable = true,
   leftIcon,
   rightIcon,
   onRightIconPress,
@@ -20,18 +22,64 @@ const TextInput = ({
   numberOfLines = 1,
   height = 60,
   style,
+  inputRef,
+  nextInputRef,
+  onFocus,
+  onBlur,
+  onSubmitEditing,
+  returnKeyType,
+  blurOnSubmit,
+  submitBehavior,
   ...props
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const inputRef = useRef(null);
+  const nativeInputRef = useRef(null);
+  const keyboardAwareForm = useKeyboardAwareForm();
+  const isEditable = !disabled && editable;
 
-  const handleFocus = () => {
-    setIsFocused(true);
+  useEffect(() => {
+    if (!isEditable || !keyboardAwareForm?.registerInput) return undefined;
+    return keyboardAwareForm.registerInput(nativeInputRef);
+  }, [isEditable, keyboardAwareForm?.registerInput]);
+
+  const setInputRef = (node) => {
+    nativeInputRef.current = node;
+
+    if (typeof inputRef === 'function') {
+      inputRef(node);
+    } else if (inputRef) {
+      inputRef.current = node;
+    }
   };
 
-  const handleBlur = () => {
+  const handleFocus = (event) => {
+    setIsFocused(true);
+    keyboardAwareForm?.scrollToFocusedInput?.(nativeInputRef);
+    onFocus?.(event);
+  };
+
+  const handleBlur = (event) => {
     setIsFocused(false);
+    onBlur?.(event);
+  };
+
+  const hasNextInput = !multiline && (
+    !!nextInputRef?.current?.focus
+    || !!keyboardAwareForm?.hasNextInput?.(nativeInputRef)
+  );
+
+  const handleSubmitEditing = (event) => {
+    if (!multiline && nextInputRef?.current?.focus) {
+      nextInputRef.current.focus();
+      return;
+    }
+
+    if (!multiline && keyboardAwareForm?.focusNextInput?.(nativeInputRef)) {
+      return;
+    }
+
+    onSubmitEditing?.(event);
   };
 
   const togglePasswordVisibility = () => {
@@ -86,7 +134,7 @@ const TextInput = ({
         )}
         
         <RNTextInput
-          ref={inputRef}
+          ref={setInputRef}
           style={getInputStyle()}
           placeholder={placeholder}
           placeholderTextColor="#9CA3AF"
@@ -97,9 +145,13 @@ const TextInput = ({
           secureTextEntry={secureTextEntry && !isPasswordVisible}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
-          editable={!disabled}
+          editable={isEditable}
           multiline={multiline}
           numberOfLines={numberOfLines}
+          returnKeyType={returnKeyType || (hasNextInput ? 'next' : undefined)}
+          blurOnSubmit={blurOnSubmit ?? (multiline ? undefined : !hasNextInput)}
+          submitBehavior={submitBehavior || (hasNextInput ? 'submit' : undefined)}
+          onSubmitEditing={handleSubmitEditing}
           {...props}
         />
         

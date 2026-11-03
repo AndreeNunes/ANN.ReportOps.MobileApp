@@ -25,8 +25,9 @@ export default function Splash({ navigation }) {
     const token = await authStorage.getToken();
 
     if (token) {
-      await getAllCompanies();
-      
+      // Cached data must remain available even if the API is temporarily unreachable.
+      try { await getAllCompanies(); } catch (_) { /* continue offline */ }
+
       navigation.dispatch(
         CommonActions.reset({
           index: 0,

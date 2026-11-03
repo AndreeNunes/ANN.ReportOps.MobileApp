@@ -6,6 +6,7 @@ export default function CodeInput({
   value = '',
   onChangeValue,
   onComplete,
+  onSubmit,
 }) {
   const refs = useRef(Array.from({ length }, () => React.createRef()));
   const chars = useMemo(() => {
@@ -56,6 +57,16 @@ export default function CodeInput({
             autoCorrect={false}
             maxLength={1}
             keyboardType="default"
+            returnKeyType={idx === length - 1 ? 'done' : 'next'}
+            blurOnSubmit={idx === length - 1}
+            submitBehavior={idx === length - 1 ? 'blurAndSubmit' : 'submit'}
+            onSubmitEditing={() => {
+              if (idx < length - 1) {
+                refs.current[idx + 1]?.current?.focus();
+              } else if (chars.every(Boolean)) {
+                onSubmit?.(chars.join(''));
+              }
+            }}
             style={{
               width: 40,
               height: 60,

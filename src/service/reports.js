@@ -90,6 +90,17 @@ export const reportsService = {
             };
         }
     },
+    getNeedsAssessmentSync: async (referenceId) => {
+        try {
+            const response = await api.get(`/v1/report/needs/${referenceId}/sync`);
+            return { success: !!response.data?.success, data: response.data?.data };
+        } catch (error) {
+            return {
+                success: false,
+                message: error?.response?.data?.message || 'Não foi possível carregar a versão do servidor.',
+            };
+        }
+    },
     addReport: async (report) => {
         const response = await api.post('/v1/report', report)
             .then(response => {
@@ -164,6 +175,7 @@ export const reportsService = {
                 return {
                     success: false,
                     message: error.response?.data?.message || 'Erro ao atualizar a referência do relatório',
+                    status: error.response?.status,
                 };
             });
 

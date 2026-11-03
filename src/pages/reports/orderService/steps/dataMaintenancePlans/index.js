@@ -1,4 +1,4 @@
-import { Text, KeyboardAvoidingView, ScrollView, Platform, View } from "react-native";
+import { Text, View } from "react-native";
 import styles from "./styles";
 import { useEffect, useState } from "react";
 import TextInput from "../../../../../components/TextInput";
@@ -6,6 +6,7 @@ import Button from "../../../../../components/Button";
 import { updateOrderService } from "../../../../../storage/order_service";
 import { updateReport } from "../../../../../storage/report";
 import MaskedInput from "../../../../../components/MaskedInput";
+import KeyboardAwareForm from "../../../../../components/KeyboardAwareForm";
 
 export default function DataMaintenancePlans({ route, navigation }) {
   const id = route?.params?.id || null;
@@ -93,15 +94,10 @@ export default function DataMaintenancePlans({ route, navigation }) {
   const mpCompressorElementRevisionDate = mpCompressorElementRevisionParts[1] || '';
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <KeyboardAwareForm
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: 64 }}
     >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ paddingBottom: 64 }}
-        keyboardShouldPersistTaps="handled"
-      >
         <MaskedInput
           label="Horímetro atual"
           placeholder="Digite o horímetro atual"
@@ -360,7 +356,6 @@ export default function DataMaintenancePlans({ route, navigation }) {
         <View style={{ height: 32 }} />
 
         <Button title="Salvar" onPress={handleSave} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareForm>
   )
 }

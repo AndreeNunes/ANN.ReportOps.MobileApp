@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import TextInput from '../../../components/TextInput';
@@ -12,6 +12,7 @@ export default function StepIdentity({ route, navigation }) {
   const [name, setName] = useState('');
   const [document, setDocument] = useState('');
   const [loading, setLoading] = useState(false);
+  const documentInputRef = useRef(null);
 
   const onlyDigits = (v) => String(v || '').replace(/\D/g, '');
 
@@ -52,6 +53,7 @@ export default function StepIdentity({ route, navigation }) {
               placeholder="Seu nome completo"
               value={name}
               onChangeText={setName}
+              nextInputRef={documentInputRef}
             />
 
             <View style={styles.spacer} />
@@ -63,6 +65,9 @@ export default function StepIdentity({ route, navigation }) {
               onChangeText={setDocument}
               keyboardType="number-pad"
               maxLength={14}
+              inputRef={documentInputRef}
+              returnKeyType="done"
+              onSubmitEditing={handleNext}
             />
 
             <View style={styles.spacer} />

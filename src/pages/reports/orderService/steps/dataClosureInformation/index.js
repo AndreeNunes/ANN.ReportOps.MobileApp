@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, ScrollView, View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import styles from "./styles";
 import { updateOrderService } from "../../../../../storage/order_service";
 import DateTimePickerField from "../../../../../components/DateTimePickerField";
@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { updateReport } from "../../../../../storage/report";
 import { Ionicons } from "@expo/vector-icons";
 import MaskedInput from "../../../../../components/MaskedInput";
+import KeyboardAwareForm from "../../../../../components/KeyboardAwareForm";
 
 export default function DataClosureInformation({ route, navigation }) {
     const id = route?.params?.id || null;
@@ -106,15 +107,10 @@ export default function DataClosureInformation({ route, navigation }) {
     }
 
     return (
-        <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
+        <KeyboardAwareForm
+            style={styles.container}
+            contentContainerStyle={{ paddingBottom: 64 }}
         >
-            <ScrollView
-                style={styles.container}
-                contentContainerStyle={{ paddingBottom: 64 }}
-                keyboardShouldPersistTaps="handled"
-            >
 
                 <MaskedInput
                     label="Número da OS"
@@ -215,7 +211,6 @@ export default function DataClosureInformation({ route, navigation }) {
                     title="Salvar"
                     onPress={handleSave}
                 />
-            </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAwareForm>
     )
 }

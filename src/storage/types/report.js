@@ -1,6 +1,7 @@
 export const REPORT = {
     id: "",
     id_report: "",
+    type: "ORDEM_SERVICE",
     OS_number: "",
     name: "",
     description: "",

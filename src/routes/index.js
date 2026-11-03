@@ -5,6 +5,11 @@ import Auth from '../pages/auth';
 import BottomTabs from '../navigation';
 import Splash from '../pages/splash';
 import AddReportOrderService from '../pages/reports/orderService';
+import ReportNeedsAssessment from '../pages/reports/needsAssessment';
+import NeedsEquipment from '../pages/reports/needsAssessment/equipment';
+import NeedsSupplies from '../pages/reports/needsAssessment/supplies';
+import NeedsPlates from '../pages/reports/needsAssessment/plates';
+import NeedsGallery from '../pages/reports/needsAssessment/gallery';
 import DataEquipament from '../pages/reports/orderService/steps/dataEquipament';
 import DataCompany from '../pages/reports/orderService/steps/dataCompany';
 import AddCompany from '../pages/reports/orderService/steps/dataCompany/addCompany';
@@ -70,6 +75,11 @@ export default function Routes() {
           component={AddReportOrderService} 
           options={{ title: 'Ordem de Serviço', headerStyle: headerStyle, headerTitleStyle: headerTitleStyle, headerTintColor: '#fff'}}
         />
+        <Stack.Screen name="ReportNeedsAssessment" component={ReportNeedsAssessment} options={{ title: 'Levantamento de necessidade', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="NeedsEquipment" component={NeedsEquipment} options={{ title: 'Dados do equipamento', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="NeedsSupplies" component={NeedsSupplies} options={{ title: 'Identificação de insumos', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="NeedsPlates" component={NeedsPlates} options={{ title: 'Identificação de plaquetas', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="NeedsGallery" component={NeedsGallery} options={({ route }) => ({ title: route.params?.title || 'Fotos', headerStyle, headerTitleStyle, headerTintColor: '#fff' })} />
         <Stack.Screen 
           name="DataCompany" 
           component={DataCompany} 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import TextInput from '../../../components/TextInput';
@@ -14,6 +14,8 @@ export default function StepCredentials({ route, navigation }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const passwordInputRef = useRef(null);
+  const confirmPasswordInputRef = useRef(null);
 
   const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
 
@@ -63,6 +65,7 @@ export default function StepCredentials({ route, navigation }) {
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              nextInputRef={passwordInputRef}
             />
 
             <View style={styles.spacer} />
@@ -73,6 +76,8 @@ export default function StepCredentials({ route, navigation }) {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              inputRef={passwordInputRef}
+              nextInputRef={confirmPasswordInputRef}
             />
 
             <View style={styles.spacer} />
@@ -83,6 +88,9 @@ export default function StepCredentials({ route, navigation }) {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
+              inputRef={confirmPasswordInputRef}
+              returnKeyType="done"
+              onSubmitEditing={handleRegister}
             />
 
             <View style={styles.spacer} />

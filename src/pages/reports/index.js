@@ -4,7 +4,8 @@ import styles from './styles';
 import BottomSheetComponent from '../../components/BottomSheet';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
-import { addReport, getReport } from '../../storage/report';
+import { addReport, addNeedsAssessmentReport, getReport } from '../../storage/report';
+import { getAllCompanies } from '../../service/company';
 import { duplicateReport, removeReport } from '../../storage/report';
 import { formatDateTime, formatIsoDateTimeString } from '../../util/date';
 import SearchWithAdd from '../../components/SearchWithAdd';
@@ -25,7 +26,9 @@ const Reports = ({ navigation, route }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [actionItem, setActionItem] = useState(null);
   const actionSheetRef = useRef(null);
-  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'equipament' | 'os'
+  const companyPickerRef = useRef(null);
+  const [creationCompanies, setCreationCompanies] = useState([]);
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'order-service' | 'needs-assessment'
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const selectedCount = selectedIds.size;
@@ -36,9 +39,7 @@ const Reports = ({ navigation, route }) => {
       start();
       // Aplicar filtro vindo da rota (Home)
       const companyFromRoute = route?.params?.filterCompany || null;
-      if (companyFromRoute) {
-        setRouteCompany(companyFromRoute);
-      }
+      setRouteCompany(companyFromRoute);
     }
     
   }, [isFocused, route?.params]);
@@ -71,6 +72,35 @@ const Reports = ({ navigation, route }) => {
     }
     navigation.navigate('ReportOrderService', { id: report.id, idReport: report.id_report, company: routeCompany || null });
   }
+
+  const createNeedsAssessment = async (company) => {
+    try {
+      const report = await addNeedsAssessmentReport(company);
+      companyPickerRef.current?.close();
+      sheetRef.current?.close();
+      navigation.navigate('ReportNeedsAssessment', { id: report.id, idReport: report.id_report });
+    } catch (error) {
+      Alert.alert('Não foi possível criar o relatório', error.message || 'Tente novamente.');
+    }
+  };
+
+  const goToNeedsAssessment = async () => {
+    if (routeCompany?.id) {
+      await createNeedsAssessment(routeCompany);
+      return;
+    }
+    try {
+      const response = await getAllCompanies();
+      if (!response.success || !response.data?.length) {
+        throw new Error('Cadastre ou sincronize uma empresa antes de criar o relatório.');
+      }
+      setCreationCompanies(response.data);
+      sheetRef.current?.close();
+      companyPickerRef.current?.expand();
+    } catch (error) {
+      Alert.alert('Empresa necessária', error.message || 'Não foi possível carregar empresas.');
+    }
+  };
 
   const enterSelectionModeWith = (id) => {
     setIsSelectionMode(true);
@@ -154,15 +184,15 @@ const Reports = ({ navigation, route }) => {
     );
   };
 
-  const CardType = ({ onPress }) => {
+  const CardType = ({ onPress, title, subtitle }) => {
     return (
       <TouchableOpacity style={styles.cardTypeContainer} activeOpacity={0.8} onPress={onPress}>
         <View style={styles.cardTypeIcon}>
           <Ionicons name="add-circle-outline" size={18} color="rgba(8, 36, 129, 0.98)" />
         </View>
         <View style={styles.cardTypeContent}>
-          <Text style={styles.cardTypeTitle}>Ordem de Serviço</Text>
-          <Text style={styles.cardTypeSubtitle}>Criar um novo relatório</Text>
+          <Text style={styles.cardTypeTitle}>{title}</Text>
+          <Text style={styles.cardTypeSubtitle}>{subtitle}</Text>
         </View>
         <Ionicons name="chevron-forward" size={22} color="rgba(8, 36, 129, 0.98)" />
       </TouchableOpacity>
@@ -172,7 +202,8 @@ const Reports = ({ navigation, route }) => {
   const RenderAddReport = () => {
     return (
       <View style={styles.addReportContainer}>
-        <CardType onPress={goToReportOrderService} />
+        <CardType onPress={goToReportOrderService} title="Ordem de Serviço" subtitle="Criar um novo relatório" />
+        <CardType onPress={goToNeedsAssessment} title="Levantamento de necessidade" subtitle="Equipamento, insumos e plaquetas" />
       </View>
     )
   }
@@ -188,8 +219,8 @@ const Reports = ({ navigation, route }) => {
       <View style={styles.filtersRow}>
         {[
           { key: 'all', label: 'Todos' },
-          { key: 'equipament', label: 'Equipamento' },
-          { key: 'os', label: 'Ordem de Serviço' },
+          { key: 'order-service', label: 'Ordem de Serviço' },
+          { key: 'needs-assessment', label: 'Levantamento' },
         ].map(opt => {
           const isActive = filterMode === opt.key;
           return (
@@ -244,7 +275,7 @@ const Reports = ({ navigation, route }) => {
           if (isSelectionMode) {
             toggleSelect(item.id);
           } else {
-            navigation.navigate('ReportOrderService', { id: item.id, idReport: item.id_report });
+            navigation.navigate(item.type === 'NEEDS_ASSESSMENT' ? 'ReportNeedsAssessment' : 'ReportOrderService', { id: item.id, idReport: item.id_report });
           }
         }}
         onLongPress={() => {
@@ -262,7 +293,7 @@ const Reports = ({ navigation, route }) => {
         </View>
         <View style={styles.cardBody}>
           <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardTitle}>OS: {item?.OS_number || '-'}</Text>
+            <Text style={styles.cardTitle}>{item.type === 'NEEDS_ASSESSMENT' ? 'Levantamento de necessidade' : `OS: ${item?.OS_number || '-'}`}</Text>
           </View>
           <View style={styles.cardInfoRow}>
             <Ionicons name="business-outline" size={14} color="#6B7280" />
@@ -307,13 +338,22 @@ const Reports = ({ navigation, route }) => {
   const data = React.useMemo(() => {
     // Primeiro filtra por empresa vinda da Home, se existir
     const base = routeCompany ? reports.filter(r => (r?.company_name || '') === (routeCompany?.name || '')) : reports;
-    if (!normalizedSearch) return base;
-    return base.filter((r) => {
+    const reportsByType = base.filter((r) => {
+      if (filterMode === 'order-service') return r?.type !== 'NEEDS_ASSESSMENT';
+      if (filterMode === 'needs-assessment') return r?.type === 'NEEDS_ASSESSMENT';
+      return true;
+    });
+
+    if (!normalizedSearch) return reportsByType;
+
+    return reportsByType.filter((r) => {
       const equip = (r?.equipament_name ?? '').toLowerCase();
       const os = String(r?.OS_number ?? '').toLowerCase();
-      if (filterMode === 'equipament') return equip.includes(normalizedSearch);
-      if (filterMode === 'os') return os.includes(normalizedSearch);
-      return equip.includes(normalizedSearch) || os.includes(normalizedSearch);
+      const company = (r?.company_name ?? '').toLowerCase();
+      const title = r?.type === 'NEEDS_ASSESSMENT' ? 'levantamento de necessidade' : 'ordem de serviço';
+
+      return equip.includes(normalizedSearch) || os.includes(normalizedSearch)
+        || company.includes(normalizedSearch) || title.includes(normalizedSearch);
     });
   }, [reports, normalizedSearch, filterMode, routeCompany]);
 
@@ -401,6 +441,17 @@ const Reports = ({ navigation, route }) => {
         <RenderAddReport />
       </BottomSheetComponent>
 
+      <BottomSheetComponent bottomSheetRef={companyPickerRef} title="Empresa do levantamento">
+        <View style={{ paddingHorizontal: 8, paddingBottom: 12 }}>
+          <Text style={{ fontFamily: 'Inter-Regular', color: '#64748b', marginBottom: 10 }}>Escolha a empresa antes de criar o relatório.</Text>
+          {creationCompanies.map(company => <TouchableOpacity key={company.id} onPress={() => createNeedsAssessment(company)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: 1, borderColor: '#e5e7eb' }}>
+            <Ionicons name="business-outline" size={20} color="#082481" />
+            <Text style={{ flex: 1, fontFamily: 'Inter-SemiBold', color: '#333' }}>{company.name}</Text>
+            <Ionicons name="chevron-forward" size={20} color="#082481" />
+          </TouchableOpacity>)}
+        </View>
+      </BottomSheetComponent>
+
       <BottomSheetComponent bottomSheetRef={actionSheetRef} title="Ações">
         <View style={{ paddingHorizontal: 8 }}>
           <TouchableOpacity
@@ -426,7 +477,7 @@ const Reports = ({ navigation, route }) => {
                 actionSheetRef.current?.close();
                 if (newReport) {
                   // navegar direto para preenchimento do novo relatório
-                  navigation.navigate('ReportOrderService', { id: newReport.id, idReport: newReport.id_report });
+                  navigation.navigate(newReport.type === 'NEEDS_ASSESSMENT' ? 'ReportNeedsAssessment' : 'ReportOrderService', { id: newReport.id, idReport: newReport.id_report });
                 } else {
                   start();
                 }

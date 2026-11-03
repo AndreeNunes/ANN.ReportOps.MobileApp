@@ -48,7 +48,7 @@ export default function StepCode({ navigation }) {
             </View>
 
             <View style={{ marginTop: 4, marginBottom: 12 }}>
-              <CodeInput value={code} onChangeValue={onChangeCode} />
+              <CodeInput value={code} onChangeValue={onChangeCode} onSubmit={handleValidate} />
             </View>
 
             <View style={styles.spacer} />
