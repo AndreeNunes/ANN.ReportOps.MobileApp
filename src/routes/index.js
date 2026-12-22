@@ -23,6 +23,14 @@ import DataCompressedAirGenerationRoom from '../pages/reports/orderService/steps
 import DataClosureInformation from '../pages/reports/orderService/steps/dataClosureInformation';
 import PreviewPDF from '../pages/reports/orderService/PreviewPDF';
 import Signature from '../pages/reports/orderService/Signature';
+import CompanyContacts from '../pages/companyContacts';
+import CompanyContactForm from '../pages/companyContacts/form';
+import CompanyContactSignature from '../pages/companyContacts/signature';
+import ClosingContact from '../pages/reports/orderService/steps/closingContact';
+import Technicians from '../pages/technicians';
+import TechnicianForm from '../pages/technicians/form';
+import TechnicianSignature from '../pages/technicians/signature';
+import ClosingTechnicians from '../pages/reports/orderService/steps/closingTechnicians';
 import RegisterStepCode from '../pages/auth/register/StepCode';
 import RegisterStepIdentity from '../pages/auth/register/StepIdentity';
 import RegisterStepCredentials from '../pages/auth/register/StepCredentials';
@@ -90,6 +98,9 @@ export default function Routes() {
           component={AddCompany} 
           options={{ title: 'Adicionar Empresa', headerStyle: headerStyle, headerTitleStyle: headerTitleStyle, headerTintColor: '#fff'}}
         />
+        <Stack.Screen name="CompanyContacts" component={CompanyContacts} options={{ title: 'Clientes da empresa', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="AddCompanyContact" component={CompanyContactForm} options={{ title: 'Cliente', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="CompanyContactSignature" component={CompanyContactSignature} options={{ title: 'Assinatura do cliente', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
         <Stack.Screen 
           name="DataEquipament" 
           component={DataEquipament} 
@@ -135,6 +146,11 @@ export default function Routes() {
           component={DataClosureInformation} 
           options={{ title: 'Informações de encerramento', headerStyle: headerStyle, headerTitleStyle: headerTitleStyle, headerTintColor: '#fff'}}
         />
+        <Stack.Screen name="ClosingContact" component={ClosingContact} options={{ title: 'Cliente do encerramento', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="Technicians" component={Technicians} options={{ title: 'Técnicos responsáveis', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="TechnicianForm" component={TechnicianForm} options={{ title: 'Técnico responsável', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="TechnicianSignature" component={TechnicianSignature} options={{ title: 'Assinatura do técnico', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
+        <Stack.Screen name="ClosingTechnicians" component={ClosingTechnicians} options={{ title: 'Técnicos do encerramento', headerStyle, headerTitleStyle, headerTintColor: '#fff' }} />
         <Stack.Screen 
           name="PreviewPDF" 
           component={PreviewPDF} 

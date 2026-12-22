@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState, useCallback, useLayoutEffect, useR
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import styles from './styles';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getOrderService } from '../../storage/order_service';
+import { getOrderService, replaceAllOrderServices } from '../../storage/order_service';
+import { mapSyncItems } from '../../util/syncMedia';
+import { hydrateOrderServiceMedia } from '../../service/reportOrdemServiceAttachment';
 import { getNeedsAssessments } from '../../storage/needs_assessment';
 import { hydrateNeedsMedia } from '../../service/needsAssessmentMedia';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +18,8 @@ import { addReportsFromServer, getReport } from '../../storage/report';
 import { getFirstLoginSyncPrompted, setFirstLoginSyncPrompted } from '../../storage/sync_prefs';
 import { deleteCompany, getAllCompanies } from '../../service/company';
 import { getAllEquipaments } from '../../service/equipament';
+import { hydrateAllCompanyContacts } from '../../service/companyContacts';
+import { getAllTechnicians, syncTechnicians } from '../../service/technicians';
 
 export default function Home({ navigation }) {
   const maskCnpj = (doc) => {
@@ -33,6 +37,7 @@ export default function Home({ navigation }) {
   const [isLoading, setIsLoading] = useState(false);
   const isFocused = useIsFocused();
   const syncSheetRef = useRef(null);
+  const syncInProgress = useRef(false);
   const actionSheetRef = useRef(null);
   const [syncStatus, setSyncStatus] = useState('idle');
   const [syncText, setSyncText] = useState('');
@@ -164,6 +169,7 @@ export default function Home({ navigation }) {
   }, [navigation]);
 
   const handleSyncFromServer = async ({ confirmed = false } = {}) => {
+    if (syncInProgress.current) return;
     const isConnected = await isConnectedNetwork();
 
     if (!isConnected) {
@@ -189,6 +195,9 @@ export default function Home({ navigation }) {
       return;
     }
 
+    // The connection/cache checks above yield; recheck before starting workers.
+    if (syncInProgress.current) return;
+    syncInProgress.current = true;
     syncSheetRef.current?.expand();
 
     setSyncStatus('loading');
@@ -197,6 +206,7 @@ export default function Home({ navigation }) {
       setSyncText(`Sincronizando relatórios...`);
 
       const tTotal = Date.now();
+      const incomplete = [];
 
       const allReports = [];
       let page = 1;
@@ -225,19 +235,51 @@ export default function Home({ navigation }) {
       const tAdd = Date.now();
       await addReportsFromServer(allReports, { replaceExistingWithServer: true });
       console.log(`[sync] addReportsFromServer (lote ${allReports.length}): ${Date.now() - tAdd}ms`);
+      setSyncText('Baixando mídias das ordens de serviço...');
+      const remoteOrderIds = new Set(allReports.filter(entry => entry.ordem_service).map(entry => entry.ordem_service.id));
+      const orderServices = (await getOrderService()).filter(order => remoteOrderIds.has(order.id));
+      const mediaStarted = Date.now();
+      let completedOrders = 0;
+      const mediaResults = await mapSyncItems(orderServices, 3, async order => {
+        try { return await hydrateOrderServiceMedia(order.id, { orderService: order, persist: false }); }
+        finally { setSyncText(`Preparando fotos offline (${++completedOrders}/${orderServices.length} OS)...`); }
+      });
+      // Commit once: concurrent AsyncStorage read/modify/write per OS can lose
+      // another worker's downloaded metadata and causes repeated full-list writes.
+      const downloadedFields = new Map();
+      mediaResults.forEach((result, index) => {
+        if (result.status === 'fulfilled') downloadedFields.set(orderServices[index].id, result.value);
+        else incomplete.push(`Fotos da OS ${orderServices[index].OS_number || orderServices[index].id}`);
+      });
+      await replaceAllOrderServices((await getOrderService()).map(order => ({ ...order, ...downloadedFields.get(order.id) })));
+      console.log(`[sync] mídias de ${orderServices.length} OS: ${Date.now() - mediaStarted}ms`);
       setSyncText('Baixando fotos novas dos levantamentos...');
       await hydrateNeedsMedia(count => setSyncText(`${count} foto(s) baixada(s) para uso offline...`));
       const companyResponse = await getAllCompanies();
+      if (!companyResponse.success) throw new Error(companyResponse.message || 'Não foi possível sincronizar empresas.');
+      setSyncText('Sincronizando técnicos e assinaturas...');
+      await syncTechnicians();
+      await getAllTechnicians({ refresh: true, strict: true });
       if (companyResponse.success) {
         const companyList = companyResponse.data || [];
+        setSyncText('Sincronizando clientes e assinaturas...');
+        await hydrateAllCompanyContacts(companyList, (completed, total) => {
+          setSyncText(`Preparando clientes e assinaturas (${completed}/${total} empresas)...`);
+        });
         for (let start = 0; start < companyList.length; start += 4) {
           setSyncText(`Preparando equipamentos offline (${Math.min(start + 4, companyList.length)}/${companyList.length})...`);
           await Promise.all(companyList.slice(start, start + 4).map(async company => {
-            try { await getAllEquipaments(company.id); } catch (_) { /* retry on next sync */ }
+            try {
+              const response = await getAllEquipaments(company.id);
+              if (!response.success) throw new Error(response.message);
+            } catch (_) { incomplete.push(`Equipamentos de ${company.name}`); }
           }));
         }
       }
       await loadCompanies();
+      if (incomplete.length) {
+        throw new Error(`Sincronização incompleta: ${incomplete.length} etapa(s) com falha. Os arquivos já baixados foram mantidos. Tente novamente.`);
+      }
       setSyncText(`Relatórios, fotos e cadastros sincronizados com sucesso.`);
       setSyncStatus('success');
 
@@ -254,6 +296,8 @@ export default function Home({ navigation }) {
     } catch (e) {
       setSyncText(e?.message || 'Erro durante a sincronização.');
       setSyncStatus('error');
+    } finally {
+      syncInProgress.current = false;
     }
   };
 

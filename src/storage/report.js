@@ -168,6 +168,10 @@ export async function addReportsFromServer(serverReports, { replaceExistingWithS
             ));
         } else {
             const orderServiceDto = mapRemoteToOrderService(reference);
+            // Keep download metadata even when replacing edits with server data.
+            // The manifest below remains authoritative for additions/removals.
+            orderServiceDto.mediaCache = previousReference?.media || previousReference?.mediaCache || null;
+            orderServiceDto.mediaManifest = entry.media_manifest;
             // Preserve cached files only during a non-destructive background import.
             if (previousReference?.media && !replaceExistingWithServer) {
                 orderServiceDto.media = previousReference.media;

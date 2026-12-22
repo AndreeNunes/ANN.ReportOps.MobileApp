@@ -17,7 +17,10 @@ import InfoBanner from "../../../components/InfoBanner";
 import BottomSheetComponent from "../../../components/BottomSheet";
 import LottieView from "lottie-react-native";
 import { updateReport } from "../../../storage/report";
-import { getRemoteMedia, syncReportMedia } from "../../../service/reportOrdemServiceAttachment";
+import { syncReportMedia } from "../../../service/reportOrdemServiceAttachment";
+import { getCompanyContact } from "../../../storage/company_contacts";
+import { getTechnician } from "../../../storage/technicians";
+import { syncTechnicians } from "../../../service/technicians";
 
 export default function AddReportOrderService({ navigation, route }) {
   const id = route?.params?.id || null;
@@ -219,25 +222,19 @@ export default function AddReportOrderService({ navigation, route }) {
     }
 
     const dto = { ...orderService.current, logo: logoUri };
-
-    if (dto.id) {
-      try {
-        const remoteMedia = await getRemoteMedia(dto.id);
-        const remotePhotos = remoteMedia.filter((item) => item.type === 'photo');
-        if (!dto.attachments || dto.attachments.length === 0) {
-          dto.attachments = remotePhotos.map((item) => item.download_url);
-          dto.attachments_notes = Object.fromEntries(
-            remotePhotos
-              .filter((item) => item.note)
-              .map((item) => [item.download_url, item.note])
-          );
-        }
-        const remoteSignature = remoteMedia.find((item) => item.type === 'signature');
-        if (remoteSignature?.download_url) dto.signature = remoteSignature.download_url;
-      } catch (_error) {
-        // O PDF continua disponível com as mídias locais que já existirem.
-      }
+    // The PDF must never rely on a temporary bucket URL.  New orders use the
+    // current local signature of their selected company contact.
+    if (dto.closing_contact_id) {
+      const contact = await getCompanyContact(dto.company?.id, dto.closing_contact_id) || dto.closing_contact;
+      // A assinatura é opcional no PDF. A OS continua gerável mesmo que o
+      // cliente ainda não possua uma assinatura baixada neste dispositivo.
+      dto.signature = contact?.signature_local_uri || null;
     }
+    dto.technician_signatures = await Promise.all((dto.closing_technician_ids || []).map(async technicianId => {
+      const technician = await getTechnician(technicianId);
+      return technician ? { name: technician.name, signature: technician.signature_local_uri || null } : null;
+    }));
+    dto.technician_signatures = dto.technician_signatures.filter(Boolean);
 
 
     const html = reportTemplate(dto);
@@ -271,6 +268,10 @@ export default function AddReportOrderService({ navigation, route }) {
       if (!await isConnectedNetwork()) {
         throw new Error('Sem conexão com a internet.');
       }
+
+      // A ordem pode referenciar técnicos criados offline. Eles precisam
+      // existir no servidor antes da validação do encerramento da OS.
+      await syncTechnicians();
 
       const response = await reportsService.addReport({
         id,
@@ -312,17 +313,13 @@ export default function AddReportOrderService({ navigation, route }) {
       });
 
       await updateReport(idReport, { sync: true });
-      setSyncText('Relatório, fotos e assinatura sincronizados.');
+      setSyncText('Relatório e fotos sincronizados.');
       finish('success');
     } catch (error) {
       console.error('Erro ao sincronizar relatório:', error);
       setSyncText(error?.message || 'Falha ao sincronizar o relatório.');
       finish('error');
     }
-  }
-
-  const handleSignature = () => {
-    navigation.navigate('Signature', { id: idReport, orderService: orderService.current });
   }
 
   const CardTopic = ({ title, subtitle, onPress, isLast = false, iconName = "document-text-outline" }) => {
@@ -345,7 +342,7 @@ export default function AddReportOrderService({ navigation, route }) {
   }
 
   const goTo = (nameNavigation, params) => {
-    if (nameNavigation != 'DataCompany' && params.orderService.company == null) {
+    if (params.orderService.company == null) {
       Toast.show({
         text1: "Selecione uma empresa para continuar!",
         type: "warning",
@@ -384,12 +381,6 @@ export default function AddReportOrderService({ navigation, route }) {
       </View>
 
       <Text style={styles.sectionTitle}>Preenchimento</Text>
-      <CardTopic
-        title="Dados da empresa"
-        subtitle={companyName ?? 'Selecionar empresa'}
-        iconName="business-outline"
-        onPress={() => goTo('DataCompany', { id: idReport, orderService: orderService.current })}
-      />
       <CardTopic
         title="Dados do equipamento"
         subtitle={equipamentName ?? 'Selecionar equipamento'}
@@ -435,8 +426,6 @@ export default function AddReportOrderService({ navigation, route }) {
       />
 
       <View style={styles.actionsBlock}>
-        <Button title="Assinatura do cliente" onPress={handleSignature} variant="secondary" leftIcon={<Ionicons name="create-outline" size={24} color="white" />} />
-        <View style={{ height: 12 }} />
         <Button title="Gerar PDF" onPress={handleGeneratePDF} variant="secondary" leftIcon={<Ionicons name="document-text-outline" size={24} color="white" />} />
         <View style={{ height: 12 }} />
         <Button title="Sincronizar" onPress={handleSync} leftIcon={<Ionicons name="sync-outline" size={24} color="white" />} />
@@ -485,4 +474,4 @@ export default function AddReportOrderService({ navigation, route }) {
     </BottomSheetComponent>
     </>
   )
-} 
+}

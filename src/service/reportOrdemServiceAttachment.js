@@ -2,7 +2,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import uuid from 'react-native-uuid';
 
 import api from '../api/config';
-import { updateOrderService } from '../storage/order_service';
+import { getOrderServiceById, updateOrderService } from '../storage/order_service';
+import { downloadLocalFile } from '../util/syncMedia';
 
 const MAX_MEDIA_SIZE = 20 * 1024 * 1024;
 
@@ -194,4 +195,58 @@ export async function getRemoteMedia(orderServiceId) {
     const message = error?.response?.data?.message || error?.message;
     throw new Error(message || 'Não foi possível obter as mídias do relatório.');
   }
+}
+
+// Downloads server media into the app's private storage during device sync.
+// Presigned URLs are used only for this transfer and are never persisted.
+export async function hydrateOrderServiceMedia(orderServiceId, { orderService, persist = true } = {}) {
+  const order = orderService || await getOrderServiceById(orderServiceId);
+  let remote = order?.mediaManifest;
+  if (!Array.isArray(remote)) remote = await getRemoteMedia(orderServiceId);
+  const cache = order?.media || order?.mediaCache || {};
+  const cachedById = new Map([...(cache.photos || []), ...(cache.signature ? [cache.signature] : [])].map(item => [item.id, item]));
+  const directory = `${FileSystem.documentDirectory}reports/${orderServiceId}/media`;
+  await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+  const photos = [];
+  const notes = {};
+  const media = { photos: [], signature: null };
+  let urls = null;
+
+  for (const item of remote) {
+    const ext = item.content_type === 'image/png' ? 'png' : 'jpg';
+    const localUri = `${directory}/${item.type}_${item.id}.${ext}`;
+    const cached = cachedById.get(item.id);
+    const info = await FileSystem.getInfoAsync(localUri, { size: true });
+    const current = cached?.objectKey === item.object_key &&
+      cached?.updatedAt === item.updated_at && info.exists &&
+      (!item.size_bytes || info.size === Number(item.size_bytes));
+    if (!current) {
+      if (!item.download_url && !urls) urls = new Map((await getRemoteMedia(orderServiceId)).map(value => [value.id, value.download_url]));
+      const url = item.download_url || urls?.get(item.id);
+      if (!url) throw new Error('Uma mídia da OS não está disponível para download.');
+      await downloadLocalFile(url, localUri, item.size_bytes);
+    }
+    const localItem = {
+      id: item.id,
+      type: item.type,
+      localUri,
+      objectKey: item.object_key,
+      uploadStatus: 'uploaded',
+      contentType: item.content_type,
+      sizeBytes: item.size_bytes,
+      note: item.note || null,
+      updatedAt: item.updated_at,
+    };
+    if (item.type === 'photo') {
+      photos.push(localUri);
+      media.photos.push(localItem);
+      if (item.note) notes[localUri] = item.note;
+    } else if (item.type === 'signature') {
+      media.signature = localItem;
+      // Legacy service-order signatures remain readable offline.
+    }
+  }
+  const fields = { attachments: photos, attachments_notes: notes, signature: media.signature?.localUri || null, media, mediaCache: null };
+  if (persist) await updateOrderService(orderServiceId, fields);
+  return fields;
 }

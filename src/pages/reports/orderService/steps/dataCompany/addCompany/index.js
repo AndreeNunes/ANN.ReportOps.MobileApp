@@ -215,6 +215,12 @@ export default function AddCompany({ route, navigation }) {
         <View style={{ height: 32 }} />
 
         <Button title={isEdit ? "Salvar alterações" : "Adicionar empresa"} onPress={handleSave} loading={isSaving} />
+        {isEdit && company?.id && (
+          <>
+            <View style={{ height: 14 }} />
+            <Button title="Gerenciar clientes" variant="secondary" onPress={() => navigation.navigate('CompanyContacts', { company })} />
+          </>
+        )}
     </KeyboardAwareForm>
   );
 }

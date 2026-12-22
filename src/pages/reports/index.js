@@ -134,6 +134,56 @@ const Reports = ({ navigation, route }) => {
     setIsSelectionMode(false);
   };
 
+  const deleteReports = async (
+    ids,
+    { confirmMediaDeletion = false, clearSelectionOnSuccess = false } = {},
+  ) => {
+    try {
+      const isConnected = await isConnectedNetwork();
+      if (!isConnected) {
+        Alert.alert('Sem conexão', 'Conecte-se à internet para excluir no servidor.');
+        return false;
+      }
+
+      setIsLoading(true);
+      const resp = await reportsService.bulkDelete(ids, { confirmMediaDeletion });
+      if (!resp.success) {
+        const mediaCount = resp.data?.media_count || 0;
+        if (!confirmMediaDeletion && resp.data?.requires_media_deletion_confirmation) {
+          Alert.alert(
+            'Excluir fotos?',
+            `Há ${mediaCount} ${mediaCount === 1 ? 'foto' : 'fotos'} nos levantamentos selecionados. Elas também serão removidas definitivamente. Deseja continuar?`,
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              {
+                text: 'Excluir tudo',
+                style: 'destructive',
+                onPress: () => deleteReports(ids, {
+                  confirmMediaDeletion: true,
+                  clearSelectionOnSuccess,
+                }),
+              },
+            ],
+          );
+          return false;
+        }
+        Alert.alert('Erro', resp.message || 'Falha ao excluir no servidor.');
+        return false;
+      }
+
+      for (const id of ids) {
+        try {
+          await removeReport(id);
+        } catch {}
+      }
+      if (clearSelectionOnSuccess) clearSelection();
+      await start();
+      return true;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const confirmDeleteSelected = () => {
     if (!selectedCount) return;
     Alert.alert(
@@ -145,40 +195,7 @@ const Reports = ({ navigation, route }) => {
         {
           text: 'Excluir',
           style: 'destructive',
-          onPress: async () => {
-            const ids = Array.from(selectedIds);
-            try {
-              const isConnected = await isConnectedNetwork();
-              
-              if (!isConnected) {
-                Alert.alert('Sem conexão', 'Conecte-se à internet para excluir no servidor.');
-                return;
-              }
-
-              setIsLoading(true);
-              
-              const resp = await reportsService.bulkDelete(ids);
-              
-              if (!resp.success) {
-                setIsLoading(false);
-                Alert.alert('Erro', resp.message || 'Falha ao excluir no servidor.');
-                return;
-              }
-
-              for (const id of ids) {
-                try {
-                  await removeReport(id);
-                } catch {}
-              }
-
-              clearSelection();
-
-              await start();
-
-            } finally {
-              setIsLoading(false);
-            }
-          },
+          onPress: () => deleteReports(Array.from(selectedIds), { clearSelectionOnSuccess: true }),
         },
       ]
     );
@@ -497,6 +514,7 @@ const Reports = ({ navigation, route }) => {
           <TouchableOpacity
             onPress={async () => {
               if (!actionItem) return;
+              actionSheetRef.current?.close();
               Alert.alert(
                 'Excluir relatório',
                 'Tem certeza que deseja excluir este relatório? Esta ação não pode ser desfeita.',
@@ -505,27 +523,7 @@ const Reports = ({ navigation, route }) => {
                   {
                     text: 'Excluir',
                     style: 'destructive',
-                    onPress: async () => {
-                      try {
-                        const isConnected = await isConnectedNetwork();
-                        if (!isConnected) {
-                          Alert.alert('Sem conexão', 'Conecte-se à internet para excluir no servidor.');
-                          return;
-                        }
-                        setIsLoading(true);
-                        const resp = await reportsService.bulkDelete([actionItem.id]);
-                        if (!resp.success) {
-                          setIsLoading(false);
-                          Alert.alert('Erro', resp.message || 'Falha ao excluir no servidor.');
-                          return;
-                        }
-                        await removeReport(actionItem.id);
-                        actionSheetRef.current?.close();
-                        await start();
-                      } finally {
-                        setIsLoading(false);
-                      }
-                    },
+                    onPress: () => deleteReports([actionItem.id]),
                   },
                 ]
               );

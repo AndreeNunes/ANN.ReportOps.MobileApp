@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system/legacy';
 import uuid from 'react-native-uuid';
 import { NEEDS_ASSESSMENT } from './types/needs_assessment';
 
@@ -33,6 +34,15 @@ export async function updateNeedsAssessment(id, fields) {
 export async function removeNeedsAssessment(id) {
   const list = await getNeedsAssessments();
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(list.filter(item => item.id !== id)));
+  try {
+    await FileSystem.deleteAsync(
+      `${FileSystem.documentDirectory}reports/${id}/needs-assessment`,
+      { idempotent: true },
+    );
+  } catch {
+    // The report is already removed from local storage; cached files can be
+    // discarded later if the filesystem is temporarily unavailable.
+  }
 }
 
 export async function replaceAllNeedsAssessments(list) {

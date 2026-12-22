@@ -1,4 +1,15 @@
 export function reportTemplate(dto) {
+  const signatureBlocks = [
+    {
+      label: 'Assinatura do responsável',
+      image: dto?.signature || null,
+    },
+    ...(dto?.technician_signatures || []).map(technician => ({
+      label: 'Técnico responsável',
+      image: technician.signature || null,
+    })),
+  ];
+
   return `
       <html>
         <head>
@@ -273,29 +284,53 @@ export function reportTemplate(dto) {
               font-size: 12px;
             }
 
-            .signature {
+            .signature-grid {
+              display: flex;
+              flex-wrap: wrap;
+              justify-content: space-between;
+              align-items: flex-start;
+              margin-top: 24px;
+              padding-left: 20px;
+              padding-right: 20px;
+              page-break-inside: avoid;
+              break-inside: avoid;
+            }
+
+            .signature-card {
+              width: 46%;
+              box-sizing: border-box;
               text-align: center;
               vertical-align: middle;
               font-size: 12px;
               font-weight: bold;
-              padding: 16px;
+              padding: 12px 0 16px;
               page-break-inside: avoid;
               break-inside: avoid;
-              margin-top: 72px;
             }
 
-            .line-signature {
+            .signature-grid.single .signature-card {
+              width: 46%;
+              margin-left: auto;
+              margin-right: auto;
+            }
+
+            .signature-image,
+            .signature-placeholder {
+              width: 150px;
+              height: 84px;
+              object-fit: contain;
+              display: block;
+              margin: 0 auto 8px;
+            }
+
+            .signature-line {
               border-top: 1px solid #000;
-              width: 34%;
+              width: 100%;
               padding-bottom: 8px;
               margin: 0 auto;
             }
             
             /* Attachments (Anexos) */
-            .attachments-section {
-              page-break-before: always; /* iniciar anexos em folha separada */
-              /* break-before: page;  suporte moderno, mantemos page-break para compatibilidade */
-            }
             .attachments-list {
               display: flex;
               flex-wrap: wrap;
@@ -633,7 +668,7 @@ export function reportTemplate(dto) {
                 </tr>
                 <tr class="compressed-air-generation-room-row">
                   <td class="compressed-air-generation-room-cell">Existe risco de acidente?</td>
-                  <td class="compressed-air-generation-room-cell-2"> ${dto?.cr_accident_risk ? '<span class="text-yes">SIM</span>' : '<span class="text-no">NÃO</span>'}</td>
+                  <td class="compressed-air-generation-room-cell-2"> ${dto?.cr_accident_risk === true ? '<span class="text-no">COM RISCO</span>' : dto?.cr_accident_risk === false ? '<span class="text-yes">SEM RISCO</span>' : 'N/A'}</td>
                 </tr>
                 <tr class="compressed-air-generation-room-row">
                   <td class="compressed-air-generation-room-cell">Instalação elétrica está adequada?</td>
@@ -707,18 +742,11 @@ export function reportTemplate(dto) {
                 ) : ``}
               </table>
               
-              <div class="signature">
-                ${dto?.signature ? `
-                  <img src="${dto?.signature}" width="130px" height="90px" style="margin-bottom: 8px;" />
-                ` : ``}
-                <div class="line-signature"></div>
-                Assinatura do responsável:
-              </div>
             </tbody>
           </table>
 
           ${dto?.attachments?.length > 0 ? `
-            <div class="attachments-section">
+            <div>
               <div class="section-title">
                 Anexos
               </div>
@@ -733,15 +761,17 @@ export function reportTemplate(dto) {
                 `).join('')}
               </div>
             </div>
-
-            <div class="signature">
-              ${dto?.signature ? `
-                <img src="${dto?.signature}" width="130px" height="90px" style="margin-bottom: 8px;" />
-              ` : ``}
-              <div class="line-signature"></div>
-              Assinatura do responsável:
-            </div>
           ` : ``}
+
+          <div class="signature-grid ${signatureBlocks.length === 1 ? 'single' : ''}">
+            ${signatureBlocks.map(block => `
+              <div class="signature-card">
+                ${block.image ? `<img class="signature-image" src="${block.image}" />` : `<div class="signature-placeholder"></div>`}
+                <div class="signature-line"></div>
+                ${block.label}
+              </div>
+            `).join('')}
+          </div>
         </body>
       </html>
     `

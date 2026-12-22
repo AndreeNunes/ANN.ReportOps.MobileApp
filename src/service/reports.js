@@ -18,9 +18,11 @@ export const reportsService = {
             data: data,
         }
     },
-    bulkDelete: async (ids = []) => {
+    bulkDelete: async (ids = [], { confirmMediaDeletion = false } = {}) => {
         try {
-            const response = await api.delete('/v1/report/bulk', { data: { ids } });
+            const response = await api.delete('/v1/report/bulk', {
+                data: { ids, confirm_media_deletion: confirmMediaDeletion },
+            });
             
             if (response.status !== 200) {
                 return {
@@ -36,6 +38,7 @@ export const reportsService = {
             return {
                 success: false,
                 message: error?.response?.data?.message || 'Erro ao excluir relatórios no servidor',
+                data: error?.response?.data?.data || null,
             };
         }
     },

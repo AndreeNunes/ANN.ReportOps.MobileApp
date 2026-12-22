@@ -171,8 +171,8 @@ export default function DataCompressedAirGenerationRoom({ route, navigation }) {
         <SegmentedRadio
           label="Existe risco de acidente?"
           options={[
-            { label: 'SIM', value: true, color: '#16a34a' },
-            { label: 'NÃO', value: false, color: '#dc2626' },
+            { label: 'COM RISCO', value: true, color: '#dc2626' },
+            { label: 'SEM RISCO', value: false, color: '#16a34a' },
           ]}
           value={crAccidentRisk}
           onChange={setCrAccidentRisk}

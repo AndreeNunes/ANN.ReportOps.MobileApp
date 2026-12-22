@@ -60,7 +60,11 @@ export const ORDEM_SERVICE = {
     closing_start_time: null,
     closing_end_time: null,
     closing_responsible: null,
+    closing_contact_id: null,
+    closing_contact: null,
     closing_technician_responsible: null,
+    closing_technician_ids: [],
+    closing_technicians: [],
     closing_notes: null,
 
     attachments: [],
